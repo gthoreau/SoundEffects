@@ -18,6 +18,8 @@ SoundEffectsAudioProcessor::SoundEffectsAudioProcessor()
         return group;
     };
     midiMapImpl.busy = [this] (uint64_t id) { return recorder().active() && recorder().window() == id; };
+    // A key held while a pad restarts its Sound is a pitch alteration: keep it.
+    midiMapImpl.afterCommand = [this] { keyboardVoiceImpl.holdPitch(); };
 
     // A new canvas is empty, no Sound at all (0.6.0); File ▸ New Sound makes one.
 
@@ -100,6 +102,9 @@ void SoundEffectsAudioProcessor::handleAsyncUpdate()
 
 void SoundEffectsAudioProcessor::pumpMidi()
 {
+    // Everything that came in since the last tick reaches the audio thread in one
+    // block (0.6.1): a pad and a key a sequencer sends together act together.
+    const se::Engine::Batch together (engineImpl);
     se::MidiEvent e;
     while (midiQueue.pop (e))
         midiInput.handle (e);

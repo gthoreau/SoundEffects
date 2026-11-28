@@ -4399,6 +4399,7 @@ static void keyboardOwnershipTests()
             keys->setTarget (w);
             key = keys->baseNote();
             pads = std::make_unique<se::MidiMapRouter> (e);
+            pads->afterCommand = [this] { keys->holdPitch(); };   // as the processor wires it
             e.midiMap().setPad (0, { 0, A::play, A::pause });   // C0: slot 1, Play / Pause
         }
         S state() { return e.windowById (w)->transport->uiState(); }
@@ -4491,6 +4492,53 @@ static void keyboardOwnershipTests()
         r.keys->midiNoteOn (1, r.key, 0.0); renderBlocks (r.e, 2);
         r.keys->midiNoteOff (1); renderBlocks (r.e, 1);
         check (r.state() == S::stopped, "ownership: untouched, the key's release stops what it started");
+    }
+
+    // --- 0.6.1 step 2.3, the pipeline review ---
+    {   // A pad restarting a Sound under a held key: the key is a pitch alteration,
+        // so the Sound restarts at the key's pitch, not its own.
+        Rig r;
+        r.keys->midiNoteOn (1, r.key + 12, 0.0); renderBlocks (r.e, 2);   // 2 x
+        r.pads->noteOn (12); renderBlocks (r.e, 1);                        // Play: restart
+        const size_t from = r.head();
+        renderBlocks (r.e, 2);
+        check (r.state() == S::playing && r.head() - from == static_cast<size_t> (4 * kBlock),
+                  "review: a pad's Play under a held key keeps the key's pitch, advanced "
+                  + std::to_string (r.head() - from) + " in 2 blocks");
+    }
+    {   // A pad held on Pause / Play, the user's Stop in between: the note's end
+        // must not start the Sound again.
+        Rig r;
+        r.e.midiMap().setPad (1, { 0, A::pause, A::play });                // C#0
+        se::PlayOptions o; o.loop = true;
+        r.e.play (r.w, o); renderBlocks (r.e, 2);
+        r.pads->noteOn (13); renderBlocks (r.e, 1);
+        check (r.state() == S::paused, "review: (set up) a held Pause / Play pad pauses");
+        r.e.stop (r.w); renderBlocks (r.e, 1);
+        r.pads->noteOff (13); renderBlocks (r.e, 1);
+        check (r.state() == S::stopped, "review: Stop pressed while the pad is held: its note end leaves it stopped" + r.now());
+    }
+    {   // The same pad with a key in between (resumes, then pauses again on its
+        // release): that is no other hand, the note's end still resumes.
+        Rig r;
+        r.e.midiMap().setPad (1, { 0, A::pause, A::play });
+        se::PlayOptions o; o.loop = true;
+        r.e.play (r.w, o); renderBlocks (r.e, 2);
+        r.pads->noteOn (13); renderBlocks (r.e, 1);
+        r.keys->midiNoteOn (1, r.key, 0.0); renderBlocks (r.e, 1);
+        r.keys->midiNoteOff (1); renderBlocks (r.e, 1);
+        check (r.state() == S::paused, "review: a key over the held pad, released: paused again");
+        r.pads->noteOff (13); renderBlocks (r.e, 1);
+        check (r.state() == S::playing, "review: and the pad's note end resumes it");
+    }
+    {   // A pad held on Play / Stop, the user's Pause in between: the note's end
+        // leaves it paused (Stop does not override a Pause the user made).
+        Rig r;
+        r.e.midiMap().setPad (2, { 0, A::play, A::stop });                 // D0
+        r.pads->noteOn (14); renderBlocks (r.e, 2);
+        r.e.pause (r.w); renderBlocks (r.e, 1);
+        r.pads->noteOff (14); renderBlocks (r.e, 1);
+        check (r.state() == S::paused, "review: Pause pressed while a Play / Stop pad is held: stays paused" + r.now());
     }
 }
 

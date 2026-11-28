@@ -63,6 +63,9 @@ public:
     void release();
     /** End what this voice is driving and touch nothing else. */
     void allNotesOff();
+    /** While a key is down, put its pitch back on every rolling Window it aims at:
+        something else restarted one at its own pitch (a mapped pad's Play, 0.6.1). */
+    void holdPitch();
 
     // --- MIDI keys: mono, last-note priority ---
     void midiNoteOn (int id, int note, double bendSemitones);

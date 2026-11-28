@@ -157,6 +157,15 @@ void KeyboardVoice::allNotesOff()
     held = -1;
 }
 
+void KeyboardVoice::holdPitch()
+{
+    if (held < 0) return;
+    const Engine::Batch together (engine);
+    for (const uint64_t id : reach())
+        if (const auto* d = doc (id); d != nullptr && engine.isRolling (id))
+            engine.setRateScale (id, pitch (held, *d, sounding));
+}
+
 double KeyboardVoice::soundingBend() const
 {
     const int id = midiHeld.topId();

@@ -30,18 +30,32 @@ public:
     std::function<std::vector<uint64_t> (uint64_t)> reach;
     /** Without an editor: a Sound to leave alone (a take is running in it). */
     std::function<bool (uint64_t)> busy;
+    /** After each command, in the same engine batch: the Keyboard re-pitches what its
+        held key aims at, so a pad's restart under a key keeps the key's pitch (0.6.1). */
+    std::function<void()> afterCommand;
 
     void noteOn (int note)
     {
         MapCommand c;
         const auto inSlot = [this] (int slot) { return engine.windowInSlot (slot); };
-        if (MidiMap::takes (note)) ++struck[static_cast<size_t> (note - MidiMap::kLowNote)];
-        if (player.noteOn (note, engine.midiMap(), inSlot, c)) send (c);
+        if (! MidiMap::takes (note)) return;
+        const size_t pad = static_cast<size_t> (note - MidiMap::kLowNote);
+        ++struck[pad];
+        if (player.noteOn (note, engine.midiMap(), inSlot, c))
+        {
+            send (c);
+            left[pad] = engine.rollState (c.sound);
+        }
     }
+    /** A note's end acts only if its Sound is still as the note's start left it: a
+        Stop or Pause pressed meanwhile (a button, a menu, another pad) is not undone
+        (0.6.1). A key that resumed it and paused it again changes nothing. */
     void noteOff (int note)
     {
         MapCommand c;
-        if (player.noteOff (note, c)) send (c);
+        if (! player.noteOff (note, c)) return;
+        if (engine.rollState (c.sound) != left[static_cast<size_t> (note - MidiMap::kLowNote)]) return;
+        send (c);
     }
     void allOff() { for (const auto& c : player.allOff()) send (c); }
     /** A note holding a Sound (not one on an empty pad: see strikes). */
@@ -54,8 +68,10 @@ private:
     void send (const MapCommand& c)
     {
         if (engine.windowById (c.sound) == nullptr) return;   // closed under a held note
+        const Engine::Batch together (engine);
         if (perform) perform (c);
         else         apply (c);
+        if (afterCommand) afterCommand();
     }
 
     void apply (const MapCommand& c)
@@ -90,6 +106,7 @@ private:
     Engine& engine;
     MidiMapPlayer player;
     std::array<uint32_t, MidiMap::kPads> struck {};
+    std::array<TransportState, MidiMap::kPads> left {};   // as each pad's last start left its Sound
 };
 
 } // namespace se
