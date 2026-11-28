@@ -1,0 +1,100 @@
+# SoundEffects 0.6.1 — working plan
+
+This file is the durable memory of the 0.6.1 work. **Every session starts by
+reading it**, and every sub-step that lands updates it in the same commit.
+
+- What to build: [`specs_v0-6-1.md`](../../specs_v0-6-1.md), a local snapshot of the
+  Figma Specs block "To-do v.0.6.1" `998:20646` (file `QmG2Chvizn1QXGPwQVBgnn`).
+  Figma stays the source of truth. Re-sync the snapshot whenever Figma changes; read it
+  with `use_figma` → `figma.spec.getContent({ specNodeId: '998:20646' })`.
+- What it must look like: the Figma design system (node index below). Visuals are read
+  with `use_figma` + `node.screenshot()` inline.
+- Branch: `v0.6.1-dev`, cut from `v0.6.0-dev` at `917a0d9` = `main` (0.6.0) plus two
+  manual-screenshot commits of the author's, which reach `main` at release. `main` stays
+  shippable 0.6.0 and is merged at release.
+- Rule: **one sub-step = one green commit**: `native/tests` pass and the standalone
+  builds, then the commit is pushed to `origin/v0.6.1-dev` with its checkbox ticked and
+  one journal line. **One step per session.** A step is complete only when the author
+  has tried it in the dev build.
+- Version: **0.6.1**, the author's choice (2026-11-28). `git log v0.6.0..HEAD` holds only
+  manual commits; the content is two bug fixes, two drawing fixes and a revision of the
+  MIDI Mapping shipped in 0.6.0 (Push to All and the pad → Sound model included).
+
+## Decisions (settled — don't re-ask)
+
+Agreed with the author on 2026-11-28 ("Oui, ouvre la 0.6.1"): every row below as
+proposed in the 0.6.1 analysis.
+
+| Topic | Decision |
+|---|---|
+| Order of work | Drawing fixes (dropdowns, separator) → MIDI pipeline bug → MIDI Mapping rework → release. The bug fix comes before the panel so the panel is tested on a sound pipeline. |
+| Pause → Stop bug: cause | Found by reading, to be confirmed by a failing test first (2.1). Not in the MIDI Mapping: `KeyboardVoice` (notes ≥ C1) stops on release any Sound it started, **without looking at whether anything else changed its transport since**. (a) Key first: the key starts the Sound, the pad retriggers it, its note end pauses it, the key's release `letGo` → `engine.stop`. (b) Key after the pause: `Engine::isRolling` is false on a paused Sound, so the key plays it afresh from the caret (pause position lost) and stops it on release. A Pause clicked with the mouse under a held key has the same fate. |
+| Ownership rule | **The last hand on a Sound's transport owns it.** The engine keeps one counter per Sound, bumped by every transport command that does not come from the Keyboard voice (buttons, menus, transport shortcuts, MIDI Mapping, a group's shared press; the Keyboard palette's mouse and computer keys are the voice). The voice notes the counter when it strikes; on release it stops the Sound only if the counter has not moved, otherwise it only hands back the rate (×1, if still rolling). No added latency, no new thread hop. |
+| Key on a paused Sound | The key **resumes** it at the key's pitch, from where it was paused, and on release **pauses it again** (same position as the key leaves it), unless another hand touched it in between (ownership rule). Replaces 0.6.0's "restart from the caret, stop on release". |
+| Pipeline review (2.3) | Check the order between mapped notes and keys (they share one queue today, split before the Keyboard), user controls under held notes, and the MIDI pump's latency under load (the 0.6.0 measure). Change something only if a problem shows; report either way. The mapping stays on the message thread unless drift is heard (0.6.0 decision unchanged). |
+| Pad → Sound | A pad is assigned to a **Sound**, whatever its Mixer slot; reordering the Mixer no longer changes what a pad plays. The pad shows the Sound's current slot number. Closing a Sound unassigns its pads. Import Sound leaves the map alone. |
+| Persistence | The .sefx has no Sound ids (Windows are saved in order), so **v7** stores each pad's Sound as its index in the saved Window list (none = −1). A **v6** file converts at load: each pad's slot → the Sound in that slot then (none if empty). Older files open with an empty map. Plug-in state alike. |
+| Pads | Latching push-on / push-off; one down at a time; a click on the down pad releases it. With none down the settings area shows "Select a MIDI note to assign a Sound" (`1507:27476` first variant). The panel opens with **no pad down**; which pad is down is not saved. A MIDI note never selects a pad. |
+| Pad looks | Per `1450:10209`: up / down × assigned / not × triggered / not. Assigned: fill = the Sound's theme colour (`macos8-gray` hidden-theme rule). Triggered assigned: gray-600 fill, letter, number and its box in the theme colour; triggered unassigned: gray-500 fill, white text. This **replaces** 0.6.0's `[NATIVE]` dark flash; the 150 ms minimum stays. |
+| Settings area | Sound dropdown: "No Sound" then "N - name" per Sound in Mixer order. Note start / Note End dropdowns (Play / Stop / Pause), disabled while the pad has no Sound; the 0.6.0 start/end constraint stays (start Stop or Pause forces end Play; start Play allows Stop or Pause). |
+| Push to All | Enabled as soon as Note start or Note End is changed on the down pad; a click copies that pad's start and end to every **assigned** pad, then it greys again. Selecting another pad (or releasing it) greys it too. |
+| Figma inconsistencies | The first variant of `1507:27476` is 220 px high and reads "Registers notes…"; the other three are 218 px and read "Registers **MIDI** notes C0 to B0 (Ableton C-1 to B-1)". Follow the three. |
+| Separator | `560:6713`: three whole-pixel rows, gray-200 / gray-400 / white (3 px; no more half pixels, no gray-500). **One shared painter** replaces the five copies in code: dropdown menus (`Os8Widgets.cpp`), menu bar (`AppMenuBar.cpp`), Source/Record groove (`WindowComponent.cpp`), Audio/MIDI Setup (`AudioSetupPopup.cpp`), MIDI Mapping (`MidiMapPanel.cpp`). Row heights around it re-checked against Figma. |
+| Dropdown overflow | `Os8LookAndFeel::drawPopupMenuItemWithOptions` lays the hovered row and the separator over JUCE's full window width while the frame stops 3 px short. Lay rows out on the frame's width, as `Os8AppMenuLookAndFeel` already does. |
+
+## Figma node index
+
+| What | Node |
+|---|---|
+| Spec | To-do `998:20646` |
+| MIDI Mapping panel (4 variants: pad-clicked × sound-assigned × applied-to-all) | `1507:27476` |
+| Note pads (8 states) | `1450:10209` |
+| Menu separator | `560:6713` |
+| Dropdown menus | `339:11140` |
+| Application menu | `543:6437` |
+
+Where `menu_separator` is used in Figma (45 instances): Application-menu `543:6437`,
+Sound-window `135:4722`, channel-midi-mapping `1507:27476`, App-layout `700:14314`,
+Transport-controls `589:8301`, dropdown-menus `339:11140`, popups `1447:9163`.
+The 0.6.0, 0.5.0 and 0.4.0 indexes still hold for everything else.
+
+## Where things are (found 2026-11-28)
+
+- **Keyboard voice:** `engine/KeyboardVoice.cpp` — `strike` (own / borrowed / started), `letGo` (stops what it started), `midiNoteOff`; `Engine::isRolling` = playing only (`Engine.h` ~256).
+- **Mapping:** `engine/MidiMap.h` (`MapPad::slot`, `MidiMapPlayer`), `engine/MidiMapRouter.h` (resolves the slot at note-on via `engine.windowInSlot`; `apply` without an editor), `CanvasComponent::performMapped` (with an editor).
+- **Panel:** `ui/MidiMapPanel.{h,cpp}` (radios today, `kContentHeight = 238`).
+- **State:** `engine/EngineState.cpp` — Windows saved in order with `slot`; the map after Main Level (v6, ~255 write, ~388 read).
+- **Dropdown rows:** `ui/Os8Widgets.cpp` ~108–170; the fixed menu bar rows: `ui/AppMenuBar.cpp` ~115.
+
+## Steps
+
+### 0. Set-up
+- [x] 0.1 Branch `v0.6.1-dev`, `specs_v0-6-1.md`, this plan with the decisions agreed
+
+### 1. Drawing fixes
+- [ ] 1.1 **Dropdown menus**: rows and separator on the frame's width; every dropdown in the app opened and compared with `339:11140` (1× and 2×)
+- [ ] 1.2 **Separator** `560:6713`: one shared painter at the five sites; menu bar, dropdowns, Sound window, Audio/MIDI Setup and MIDI panel compared with Figma
+
+### 2. MIDI pipeline
+- [ ] 2.1 **Reproduce**: engine tests that fail today — pad Play → Pause with a key held (key first, key after), mouse Pause under a held key, key on a paused Sound
+- [ ] 2.2 **Ownership rule** and key-on-paused behaviour; the 2.1 tests pass; declick scenarios unchanged; TSan
+- [ ] 2.3 **Review**: mapped notes vs keys order, user controls under held notes, pump latency under load; report in the journal, fix only what shows
+
+### 3. MIDI Mapping rework
+- [ ] 3.1 **Model**: pads hold a Sound, closing a Sound unassigns; .sefx / plug-in state v7, v6 converted at load; state and engine tests (reordered Mixer, closed Sound, round trip, v6 file)
+- [ ] 3.2 **Panel** per `1507:27476` / `1450:10209`: latching pads, placeholder, notched separator, Sound / Note start / Note End dropdowns, the eight pad states, theme colour
+- [ ] 3.3 **Push to All**
+
+### 4. Release
+- [ ] 4.1 Re-sync the spec snapshot, version 0.6.1, README and manual (MIDI Mapping chapter), `package.sh`; tag, GitHub release and merge into `main`, each on the author's go-ahead
+
+## Verification per sub-step
+- Tests: `cmake -S native/tests -B native/tests/build -G Ninja && cmake --build native/tests/build`, then **from `native/tests`** run `./build/effect-fixtures`, `./build/engine-tests` and `./build/state-tests`. TSan / ASan for engine changes (2.2, 3.1).
+- Standalone build: `cmake --build native/build --target SoundEffects_Standalone`.
+- UI: capture the running standalone at 1× and compare with the Figma node (method in `docs/0.4.0/PLAN.md`, "How to compare with Figma"); drive-test every interaction in the app.
+- MIDI: a virtual MIDI source (method in the 0.6.0 journal, 8.3), then the author's KeyStep / Push 3.
+
+## Journal
+One line per finished sub-step: date · sub-step · what was verified · commit.
+
+- 2026-11-28 · 0.1 · Read the Specs block `998:20646` ("To-do v.0.6.1") and its three nodes (`1507:27476`, `1450:10209`, `560:6713`) with `use_figma`; listed the separator's 45 Figma uses; found the Pause → Stop cause in `KeyboardVoice` by reading (not yet reproduced) and the dropdown overflow in `Os8LookAndFeel`. `specs_v0-6-1.md` snapshot; this plan; decisions agreed with the author. Branch `v0.6.1-dev`. · (this commit)
