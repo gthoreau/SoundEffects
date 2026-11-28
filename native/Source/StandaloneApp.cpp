@@ -972,6 +972,36 @@ private:
             shoot (panel, "panel-3-down-sound");
         }
 
+        // The manual's picture (docs/manual/img/midi-mapping.png): the Color Theme
+        // shown, three Sounds in three colours on C0, D0 and E0, C0 down.
+        {
+            AppPrefs::get().setColorThemeShown (true);
+            se::Engine shown;
+            shown.prepare (44100.0, 512);
+            const char* names[] = { "Drums", "Bass", "Voice" };
+            const int tints[] = { 2, 5, 11 };
+            std::vector<uint64_t> sounds;
+            for (int k = 0; k < 3; ++k)
+            {
+                se::DocumentInit init;
+                init.name = names[k];
+                init.numTracks = 1;
+                const auto id = shown.addWindow (std::make_unique<se::SoundDocument> (init));
+                shown.windowById (id)->tint = tints[k];
+                sounds.push_back (id);
+            }
+            shown.midiMap().setPad (0, { sounds[0], se::MapAction::play, se::MapAction::stop });
+            shown.midiMap().setPad (2, { sounds[1], se::MapAction::play, se::MapAction::pause });
+            shown.midiMap().setPad (4, { sounds[2], se::MapAction::stop, se::MapAction::play });
+            se::MidiMapRouter shownRouter (shown);
+            MidiMapPanel content (shown, shownRouter);
+            SidePanel panel ("MIDI Mapping", content);
+            panel.setSize (270, MidiMapPanel::kContentHeight + os8::kTitleBarHeight + 2);
+            content.select (0);
+            shoot (panel, "panel-manual");
+            AppPrefs::get().setColorThemeShown (false);
+        }
+
         // The pad states, as laid out in 1450:10209: up / down x assigned / not x
         // triggered / not, on gray-000.
         {
