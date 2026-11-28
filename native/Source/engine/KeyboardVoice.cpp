@@ -77,20 +77,37 @@ void KeyboardVoice::strike (int note, double bendSemitones)
         struck = true;
 
         const double rateScale = pitch (note, *d, bendSemitones);
-        const bool ours = std::any_of (voices.begin(), voices.end(),
-                                       [id] (const Voice& v) { return v.id == id; });
+        auto mine = std::find_if (voices.begin(), voices.end(), [id] (const Voice& v) { return v.id == id; });
+
+        // A Sound another hand has taken since this voice last acted on it (a
+        // button, a menu, a mapped pad) is not ours any more: this key meets it as it
+        // is now, like any new key would.
+        if (mine != voices.end() && engine.rollGeneration (id) != mine->gen)
+        {
+            voices.erase (mine);
+            mine = voices.end();
+        }
 
         // ORDER MATTERS: our own note is tested first (once we have started one the
         // transport is rolling too, and "is it rolling?" would call it borrowed).
-        if (ours)
+        const auto state = engine.rollState (id);
+        if (mine != voices.end())
         {
             engine.setRateScale (id, rateScale);              // a glissando, not a stutter
         }
-        else if (engine.isRolling (id))
+        else if (state == TransportState::playing)
         {
             // BORROW a Window the user set playing: re-pitch where it stands.
             engine.setRateScale (id, rateScale);
-            voices.push_back ({ id, false });
+            voices.push_back ({ id, Took::borrowed, engine.rollGeneration (id) });
+        }
+        else if (state == TransportState::paused)
+        {
+            // RESUME a paused Window at the key's pitch, from where it was paused;
+            // the release pauses it again ([NATIVE] 0.6.1).
+            engine.setRateScale (id, rateScale);
+            engine.pause (id);                                 // toggles back to playing
+            voices.push_back ({ id, Took::resumed, engine.rollGeneration (id) });
         }
         else
         {
@@ -98,7 +115,7 @@ void KeyboardVoice::strike (int note, double bendSemitones)
             opts.rateScale = rateScale;
             opts.loop = true;           // a held key sustains; every selected track plays
             engine.play (id, opts);
-            voices.push_back ({ id, true });
+            voices.push_back ({ id, Took::started, engine.rollGeneration (id) });
         }
     }
     if (! struck) return;
@@ -116,10 +133,20 @@ void KeyboardVoice::release()
 
 void KeyboardVoice::letGo (const Voice& v)
 {
-    // Only what this voice STARTED is stopped; a rolling Window is handed back at its
-    // own pitch, still rolling. Nothing else on the canvas is touched.
-    if (v.started) engine.stop (v.id);
-    else           engine.setRateScale (v.id, 1.0);
+    // The last hand on a Sound's transport owns it (0.6.1). If a button, a menu or
+    // a mapped pad has played, paused or stopped it since this voice took it, the
+    // key only hands back the pitch. Otherwise it undoes what it did: a Window it
+    // STARTED is stopped, one it RESUMED is paused again, one it BORROWED is handed
+    // back still rolling. Nothing else on the canvas is touched.
+    const bool stillOurs = engine.rollGeneration (v.id) == v.gen;
+    if (stillOurs && v.took == Took::started)
+    {
+        engine.stop (v.id);
+        return;
+    }
+    if (stillOurs && v.took == Took::resumed && engine.isRolling (v.id))
+        engine.pause (v.id);
+    engine.setRateScale (v.id, 1.0);
 }
 
 void KeyboardVoice::allNotesOff()

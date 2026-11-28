@@ -47,7 +47,7 @@ void check (bool ok, const std::string& what)
 /** A behaviour wanted but not delivered yet: `ok` is what the fix must make true.
     Reported, not counted, while it is false; once it holds it FAILS, so the fix's
     commit has to turn the line into a plain check(). */
-void knownBug (bool ok, const std::string& what)
+[[maybe_unused]] void knownBug (bool ok, const std::string& what)
 {
     std::printf ("%-4s %s\n", ok ? "FIXD" : "BUG", what.c_str());
     if (ok) { ++failures; std::printf ("     ^ now passes: turn this knownBug() into check()\n"); }
@@ -4429,7 +4429,7 @@ static void keyboardOwnershipTests()
         check (r.state() == S::paused, "ownership: key first, the pad's note end pauses");
         const size_t at = r.head();
         r.keys->midiNoteOff (1); renderBlocks (r.e, 1);
-        knownBug (r.state() == S::paused && r.head() == at,
+        check (r.state() == S::paused && r.head() == at,
                   "ownership: key first, released after the pad's Pause: stays paused where it was, " + std::to_string (at) + r.now());
     }
     {   // A key on a Sound the pad left paused.
@@ -4439,10 +4439,10 @@ static void keyboardOwnershipTests()
         const size_t at = r.head();
         check (r.state() == S::paused && at >= static_cast<size_t> (7 * kBlock), "ownership: (set up) paused well in");
         r.keys->midiNoteOn (1, r.key, 0.0); renderBlocks (r.e, 1);
-        knownBug (r.state() == S::playing && r.head() > at,
+        check (r.state() == S::playing && r.head() > at,
                   "ownership: a key on a paused Sound resumes it from where it was paused, " + std::to_string (at) + r.now());
         r.keys->midiNoteOff (1); renderBlocks (r.e, 1);
-        knownBug (r.state() == S::paused, "ownership: and its release pauses it again" + r.now());
+        check (r.state() == S::paused, "ownership: and its release pauses it again" + r.now());
     }
     {   // The user's Pause button under a held key.
         Rig r;
@@ -4450,7 +4450,7 @@ static void keyboardOwnershipTests()
         r.e.pause (r.w); renderBlocks (r.e, 1);
         check (r.state() == S::paused, "ownership: Pause pressed under a held key pauses");
         r.keys->midiNoteOff (1); renderBlocks (r.e, 1);
-        knownBug (r.state() == S::paused, "ownership: and the key's release leaves it paused" + r.now());
+        check (r.state() == S::paused, "ownership: and the key's release leaves it paused" + r.now());
     }
     {   // The user stops, then plays again, under a held key: the Sound is theirs.
         Rig r;
@@ -4459,7 +4459,32 @@ static void keyboardOwnershipTests()
         se::PlayOptions o; o.loop = true;
         r.e.play (r.w, o); renderBlocks (r.e, 1);
         r.keys->midiNoteOff (1); renderBlocks (r.e, 1);
-        knownBug (r.state() == S::playing, "ownership: Stop then Play under a held key: the release leaves it playing" + r.now());
+        check (r.state() == S::playing, "ownership: Stop then Play under a held key: the release leaves it playing" + r.now());
+    }
+    {   // Taken from the key, the Sound gets its own pitch back on release.
+        Rig r;
+        r.keys->midiNoteOn (1, r.key + 12, 0.0); renderBlocks (r.e, 2);   // an octave up: 2 x
+        r.e.pause (r.w); renderBlocks (r.e, 1);
+        r.keys->midiNoteOff (1); renderBlocks (r.e, 1);
+        r.e.pause (r.w); renderBlocks (r.e, 1);                             // resumed by hand
+        const size_t from = r.head();
+        renderBlocks (r.e, 2);
+        check (r.state() == S::playing && r.head() - from == static_cast<size_t> (2 * kBlock),
+               "ownership: the release hands back the Sound's own pitch");
+    }
+    {   // A second key, struck after the pad took the Sound from the first one: a new
+        // key on a paused Sound, which it resumes and the last release pauses again.
+        Rig r;
+        r.keys->midiNoteOn (1, r.key, 0.0); renderBlocks (r.e, 2);
+        r.pads->noteOn (12); renderBlocks (r.e, 2);
+        r.pads->noteOff (12); renderBlocks (r.e, 1);
+        const size_t at = r.head();
+        r.keys->midiNoteOn (2, r.key + 2, 0.0); renderBlocks (r.e, 1);
+        check (r.state() == S::playing && r.head() > at, "ownership: a key struck after the pad's Pause resumes it");
+        r.keys->midiNoteOff (2); renderBlocks (r.e, 1);
+        check (r.state() == S::playing, "ownership: the first key, still down, takes over");
+        r.keys->midiNoteOff (1); renderBlocks (r.e, 1);
+        check (r.state() == S::paused, "ownership: and the last release pauses it again");
     }
     {   // Nothing else touched it: the Keyboard's own note still ends what it started.
         Rig r;

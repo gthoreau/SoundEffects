@@ -254,6 +254,15 @@ public:
         note's resume miss the pause just sent. */
     TransportState rollState (uint64_t id) noexcept;
     bool isRolling (uint64_t id) noexcept { return rollState (id) == TransportState::playing; }
+    /** How many Play / Stop / Pause have been posted to Window `id` (0 for none, or
+        no such Window): whoever posts one takes the Sound's transport, so a change
+        since a caller's own last one means another hand has been on it (0.6.1, the
+        Keyboard's ownership rule). Message thread. */
+    uint32_t rollGeneration (uint64_t id) noexcept
+    {
+        const auto* w = windowById (id);
+        return w != nullptr ? w->rollSent : 0;
+    }
     bool pause (uint64_t id);
     bool advance (uint64_t id);
     bool normalSpeed (uint64_t id);

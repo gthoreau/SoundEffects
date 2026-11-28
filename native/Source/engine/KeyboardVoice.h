@@ -9,9 +9,12 @@
 // together. A Sound that joins while a key is down waits for the next one; one that
 // leaves is let go at once.
 //
-// How a key sounds is unchanged (see KeyboardPalette.h): a stopped Window is started
-// looping at the pitch and stopped on release; a rolling Window is re-pitched in place
-// and handed back at its own rate on release. The pitch is
+// How a key sounds (see KeyboardPalette.h): a stopped Window is started looping at the
+// pitch and stopped on release; a rolling Window is re-pitched in place and handed
+// back at its own rate on release; a paused one (0.6.1) is resumed at the pitch and
+// paused again on release. The last hand on a Sound's transport owns it: once a
+// button, a menu or a mapped pad has played, paused or stopped it, the release only
+// hands back the pitch. The pitch is
 //     2 ^ ((note - baseNote + bend) / 12)
 // with `bend` in semitones, so an MPE slide is a continuous rate.
 // Declicking (0.6.0) is the Transport's: a strike fades in, a release fades out, and
@@ -86,8 +89,12 @@ private:
     std::vector<uint64_t> targets;   // the primary first
     bool targetSet = false;
 
-    /** A Window being driven: started (stopped on release) or borrowed (handed back). */
-    struct Voice { uint64_t id; bool started; };
+    /** How a key took a Window: started it (stopped on release), resumed it from a
+        pause (paused again) or borrowed it rolling (handed back at its own pitch). */
+    enum class Took : uint8_t { started, resumed, borrowed };
+    /** A Window being driven, and the Engine's rollGeneration() once this voice had
+        acted on it: a later one means another hand took the Sound meanwhile. */
+    struct Voice { uint64_t id; Took took; uint32_t gen; };
     std::vector<Voice> voices;       // empty when idle
     /** End what is being driven on one Window. */
     void letGo (const Voice&);
