@@ -741,6 +741,16 @@ public:
             return;
         }
 
+        // Three dropdown menus of "dropdown-menus" 339:11140 (sample-rates, setups,
+        // curvature) as a live popup lays them, the ticked row hovered, at 1x and 2x:
+        // the pixel diff against Figma's exports.
+        if (const int i = args.indexOf ("--dropdown-snapshot"); i >= 0 && i + 1 < args.size())
+        {
+            setApplicationReturnValue (writeDropdownSnapshot (juce::File (args[i + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
+
         // The Edit and Selection menus' popups (step 7), each as a 1x PNG with its
         // frame and shadow — the pixel diff against "Popups-settings" 543:7841.
         if (const int i = args.indexOf ("--edit-snapshot"); i >= 0 && i + 1 < args.size())
@@ -831,6 +841,77 @@ private:
         juce::FileOutputStream out (png);
         juce::PNGImageFormat format;
         return out.openedOk() && format.writeImageToStream (image, out);
+    }
+
+    /** See --dropdown-snapshot. Each menu is drawn the way JUCE lays a live one: the
+        window is the frame plus the look-and-feel's spare pixels, every row component
+        spans the whole window, and the row under the mouse is the ticked one (as
+        Figma draws it). `frameWidth` is the Figma frame's, so the two line up. */
+    static bool writeDropdownSnapshot (const juce::File& dir)
+    {
+        dir.createDirectory();
+        struct Menu { const char* name; int frameWidth; juce::StringArray items; int ticked; int disabled; std::vector<int> separatorsAfter; };
+        const Menu menus[] = {
+            { "sample-rates", 111, { "Custom", "5 kHz", "7 kHz", "11 kHz", "11.1 kHz", "22.254 kHz",
+                                     "44.1 kHz - CD", "48 kHz - DAT", "96 kHz" }, 6, 0, { 0 } },
+            { "setups", 150, { "Custom", "[setup-name]", "[setup-name]", "[setup-name]", "[setup-name]",
+                               "[setup-name]", "Save setup as...", "Manage setup..." }, 0, -1, { 0, 5 } },
+            { "curvature", 110, { "Custom", "Log - 50%", "Linear - 100%", "Expo - 200%" }, 2, 0, { 0 } },
+        };
+
+        auto& lf = Os8LookAndFeel::instance();
+        const juce::PopupMenu::Options options;
+        const int border = lf.getPopupMenuBorderSizeWithOptions (options);
+        bool ok = true;
+        for (const auto& m : menus)
+        {
+            std::vector<std::pair<juce::PopupMenu::Item, int>> rows;
+            int height = 0;
+            for (int r = 0; r < m.items.size(); ++r)
+            {
+                juce::PopupMenu::Item item (m.items[r]);
+                item.itemID = r + 1;
+                item.isEnabled = r != m.disabled;
+                item.isTicked = r == m.ticked;
+                int w = 0, h = 0;
+                lf.getIdealPopupMenuItemSizeWithOptions (item.text, false, 16, w, h, options);
+                rows.emplace_back (item, h);
+                height += h;
+                if (std::find (m.separatorsAfter.begin(), m.separatorsAfter.end(), r) != m.separatorsAfter.end())
+                {
+                    juce::PopupMenu::Item sep;
+                    sep.isSeparator = true;
+                    lf.getIdealPopupMenuItemSizeWithOptions ({}, true, 16, w, h, options);
+                    rows.emplace_back (sep, h);
+                    height += h;
+                }
+            }
+
+            // drawPopupMenuBackgroundWithOptions draws the frame 3 px narrower than
+            // the window (the drop shadow's room).
+            const int width = m.frameWidth + 3;
+            for (const float scale : { 1.0f, 2.0f })
+            {
+                juce::Image image (juce::Image::ARGB, (int) ((float) width * scale),
+                                   (int) ((float) (height + 2 * border) * scale), true);
+                juce::Graphics g (image);
+                g.addTransform (juce::AffineTransform::scale (scale));
+                g.fillAll (juce::Colours::white);
+                lf.drawPopupMenuBackgroundWithOptions (g, width, height + 2 * border, options);
+                int y = border;
+                for (auto& [item, h] : rows)
+                {
+                    juce::Graphics::ScopedSaveState s (g);
+                    g.reduceClipRegion (0, y, width, h);
+                    g.setOrigin (0, y);
+                    lf.drawPopupMenuItemWithOptions (g, { 0, 0, width, h }, item.isTicked, item, options);
+                    y += h;
+                }
+                const juce::String suffix = scale > 1.0f ? "@2x.png" : ".png";
+                ok = writePng (image, dir.getChildFile (juce::String (m.name) + suffix)) && ok;
+            }
+        }
+        return ok;
     }
 
     /** See --effects-snapshot. */

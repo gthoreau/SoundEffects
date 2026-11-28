@@ -72,8 +72,8 @@ The 0.6.0, 0.5.0 and 0.4.0 indexes still hold for everything else.
 - [x] 0.1 Branch `v0.6.1-dev`, `specs_v0-6-1.md`, this plan with the decisions agreed
 
 ### 1. Drawing fixes
-- [ ] 1.1 **Dropdown menus**: rows and separator on the frame's width; every dropdown in the app opened and compared with `339:11140` (1× and 2×)
-- [ ] 1.2 **Separator** `560:6713`: one shared painter at the five sites; menu bar, dropdowns, Sound window, Audio/MIDI Setup and MIDI panel compared with Figma
+- [x] 1.1 **Dropdown menus**: rows and separator on the frame's width; every dropdown in the app opened and compared with `339:11140` (1× and 2×)
+- [ ] 1.2 **Separator** `560:6713`: one shared painter at the five sites; menu bar, dropdowns, Sound window, Audio/MIDI Setup and MIDI panel compared with Figma. Includes the dropdown separator's row: 3 px rule + 1 px gap (Figma's next row starts 4 px down) where `Os8LookAndFeel::kSeparatorHeight` is 6, which makes each dropdown 2 px taller per separator than `339:11140` (seen in 1.1's renders)
 
 ### 2. MIDI pipeline
 - [ ] 2.1 **Reproduce**: engine tests that fail today — pad Play → Pause with a key held (key first, key after), mouse Pause under a held key, key on a paused Sound
@@ -97,4 +97,5 @@ The 0.6.0, 0.5.0 and 0.4.0 indexes still hold for everything else.
 ## Journal
 One line per finished sub-step: date · sub-step · what was verified · commit.
 
-- 2026-11-28 · 0.1 · Read the Specs block `998:20646` ("To-do v.0.6.1") and its three nodes (`1507:27476`, `1450:10209`, `560:6713`) with `use_figma`; listed the separator's 45 Figma uses; found the Pause → Stop cause in `KeyboardVoice` by reading (not yet reproduced) and the dropdown overflow in `Os8LookAndFeel`. `specs_v0-6-1.md` snapshot; this plan; decisions agreed with the author. Branch `v0.6.1-dev`. · (this commit)
+- 2026-11-28 · 0.1 · Read the Specs block `998:20646` ("To-do v.0.6.1") and its three nodes (`1507:27476`, `1450:10209`, `560:6713`) with `use_figma`; listed the separator's 45 Figma uses; found the Pause → Stop cause in `KeyboardVoice` by reading (not yet reproduced) and the dropdown overflow in `Os8LookAndFeel`. `specs_v0-6-1.md` snapshot; this plan; decisions agreed with the author. Branch `v0.6.1-dev`. · 4a66aba
+- 2026-11-28 · 1.1 · Cause: JUCE gives each item component the popup window's full width, while `Os8LookAndFeel` draws the frame 3 px short of it (shadow room); the row used the item's width, so the hover bar ran 4 px past the frame's inside (over the black edge) and the separator 3 px. Rows and separator now span `rowWidthIn()` = frame less 1 px each side, as Figma's rows (x 1, frame width − 2); text box measured from the row's right edge. New `--dropdown-snapshot <dir>` renders sample-rates, setups and curvature as a live popup lays them, at Figma's frame widths, 1× and 2×: frame 111 / 150 / 110 px, hover bar x 1–109 / 1–148 / 1–108 (before: to 113 / 152 / 112, past the frame). Drive-tested in a test copy of the dev build: Setup menu (hover under a separator) and Wave menu stay inside the frame, labels whole. Heights still 2 px over Figma per separator: 1.2. Tests pass, standalone builds. · (this commit)

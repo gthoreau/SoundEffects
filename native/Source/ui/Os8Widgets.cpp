@@ -81,6 +81,11 @@ namespace {
 constexpr int kItemLeft = 1;
 constexpr int kItemTextX = kItemLeft + 19;
 constexpr int kItemRightColumn = 13;   // the submenu arrow's column, plus padding
+// JUCE gives every item component the popup window's full width, but the frame
+// (drawPopupMenuBackgroundWithOptions) stops this many pixels short of it, leaving
+// room for the drop shadow. Rows end 1 px inside the frame, as they start.
+constexpr int kFrameShortOfWindow = 3;
+constexpr int rowWidthIn (int itemWidth) { return itemWidth - kFrameShortOfWindow - 2 * kItemLeft; }
 } // namespace
 
 Os8LookAndFeel::Os8LookAndFeel()
@@ -107,7 +112,7 @@ Os8LookAndFeel& Os8LookAndFeel::instance()
 void Os8LookAndFeel::drawPopupMenuBackgroundWithOptions (juce::Graphics& g, int width, int height,
                                                          const juce::PopupMenu::Options&)
 {
-    os8::paintMenuFrame (g, { 0.0f, 0.0f, (float) width - 3.0f, (float) height - 1.0f });
+    os8::paintMenuFrame (g, { 0.0f, 0.0f, (float) (width - kFrameShortOfWindow), (float) height - 1.0f });
 }
 
 void Os8LookAndFeel::getIdealPopupMenuItemSizeWithOptions (const juce::String& text, bool isSeparator,
@@ -130,19 +135,20 @@ void Os8LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce
                                                    const juce::PopupMenu::Options&)
 {
     using namespace os8::colour;
-    const int contentWidth = area.getWidth() - kItemLeft;
+    // The row's width inside the frame; nothing below may pass its right edge.
+    const int contentWidth = rowWidthIn (area.getWidth());
 
     if (item.isSeparator)
     {
         // "Menu_separator" 560:6713: four half-pixel rules — light, mid, dark, white —
-        // which a 1x screen blends into a two-row groove.
+        // which a 1x screen blends into a two-row groove. As wide as a row.
         const float y = (float) area.getCentreY() - 1.0f;
         const juce::Colour rules[] = { gray200, gray400, gray500, white };
         for (int i = 0; i < 4; ++i)
         {
             g.setColour (rules[i]);
-            g.fillRect (juce::Rectangle<float> ((float) kItemLeft + 1.0f, y + (float) i * 0.5f,
-                                                (float) contentWidth - 2.0f, 0.5f));
+            g.fillRect (juce::Rectangle<float> ((float) (area.getX() + kItemLeft), y + (float) i * 0.5f,
+                                                (float) contentWidth, 0.5f));
         }
         return;
     }
@@ -165,7 +171,7 @@ void Os8LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce
 
     os8::drawText (g, item.text, os8::TextStyle::smallLabel,
                    { (float) (area.getX() + kItemTextX), (float) area.getY() + 2.5f,
-                     (float) (contentWidth - kItemTextX - kItemRightColumn), 10.0f });
+                     (float) (kItemLeft + contentWidth - kItemRightColumn - kItemTextX), 10.0f });
 
     if (item.subMenu != nullptr)
         g.fillPath (os8::icon::outline (os8::icon::Id::menuArrow),
