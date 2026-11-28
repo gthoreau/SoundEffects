@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SoundEffects User Manual</title>
-<meta name="description" content="The user manual for SoundEffects 0.6.0, a native macOS rebuild of Alberto Ricci's destructive sound editor.">
+<meta name="description" content="The user manual for SoundEffects 0.6.1, a native macOS rebuild of Alberto Ricci's destructive sound editor.">
 <style>
 @font-face { font-family: "Chicago"; src: url("fonts/ClassicChicago.ttf") format("truetype"); font-display: swap; }
 :root {
@@ -95,7 +95,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <div class="layout">
 <nav class="toc" aria-label="Contents">
   <p class="brand">SoundEffects</p>
-  <p class="ver">User manual · version 0.6.0</p>
+  <p class="ver">User manual · version 0.6.1</p>
   <ol>
     <li><a href="#welcome">Welcome</a></li>
     <li><a href="#install">Installing</a></li>
@@ -121,7 +121,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <main>
 <header class="hero">
   <h1>SoundEffects</h1>
-  <p class="lede">A canvas of looping sounds, each one a window you can record into, cut up, run through effects and play against the others. This is the manual for version 0.6.0.</p>
+  <p class="lede">A canvas of looping sounds, each one a window you can record into, cut up, run through effects and play against the others. This is the manual for version 0.6.1.</p>
   <figure class="photo"><img src="img/hero.png" alt="The SoundEffects canvas: seven coloured sound windows, the mixer on the left, the Effects panel on the right, the keyboard palette at the bottom." width="1400" height="850"><figcaption>The whole app at a glance: the canvas in the middle, the mixer and the Magnetophon on the left, the Effects panel on the right.</figcaption></figure>
 </header>
 
@@ -150,7 +150,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <section id="install"><h2><span>2. Installing</span></h2><div class="body">
   <p>SoundEffects needs <strong>macOS 11 Big Sur or later</strong>, on Apple Silicon or Intel. The download holds the app plus the VST3 and Audio Unit plug-ins.</p>
   <ol>
-    <li>Get <code>SoundEffects-0.6.0-macOS.dmg</code> or <code>.zip</code> from the <a href="https://github.com/gthoreau/SoundEffects/releases">releases page</a>.</li>
+    <li>Get <code>SoundEffects-0.6.1-macOS.dmg</code> or <code>.zip</code> from the <a href="https://github.com/gthoreau/SoundEffects/releases">releases page</a>.</li>
     <li>Drag <strong>SoundEffects</strong> into your <strong>Applications</strong> folder (open the <code>.dmg</code>, or unzip the <code>.zip</code> first).</li>
     <li>Launch it. macOS will refuse with <em>"Apple could not verify SoundEffects is free of malware."</em> That is expected.</li>
     <li>Open <strong>System Settings → Privacy &amp; Security</strong>, scroll to the Security section, click <strong>Open Anyway</strong> next to SoundEffects, and confirm.</li>
@@ -412,12 +412,14 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <section id="mapping"><h2><span>13. MIDI Mapping</span></h2><div class="body">
   <p><strong>MIDI Mapping</strong> plays, pauses and stops sounds from a controller or a sequencer. Open the panel above the Magnetophon. It has twelve pads for the notes <strong>C0 to B0</strong> (MIDI notes 12 to 23; Ableton Live calls them C-1 to B-1).</p>
   <ol>
-    <li>Click a pad.</li>
-    <li>Choose a sound in the <strong>Sound</strong> menu. The pad keeps the sound's <em>mixer slot number</em>: if you reorder the mixer, the note drives whichever sound is then in that slot.</li>
-    <li>Choose what happens <strong>at note start</strong> (Play, Stop or Pause) and <strong>at note end</strong> (Stop, Pause or Play). A note that starts with Stop or Pause ends with Play.</li>
+    <li>Click a pad. It stays down until you click it again or click another one.</li>
+    <li>Choose a sound in the <strong>Sound</strong> menu. The pad follows that sound: if you reorder the mixer, it still plays the same sound and shows its new strip number. Closing the sound clears the pad.</li>
+    <li>Choose what happens at <strong>Note start</strong> (Play, Stop or Pause) and at <strong>Note End</strong> (Stop, Pause or Play). A note that starts with Stop or Pause ends with Play.</li>
+    <li>To give every assigned pad the same two actions, click <strong>Push to All</strong>. It lights up as soon as you change Note start or Note End.</li>
   </ol>
   <figure><img src="img/midi-mapping.png" alt="The MIDI Mapping panel: twelve note pads, three of them assigned, the Sound menu and the note start and end choices." width="540" height="522" style="width:270px"><figcaption>The MIDI Mapping panel.</figcaption></figure>
-  <p>Assigned pads wear their sound's colour, and turn dark while their note comes in. One sound may be on several notes: the latest note wins. A mapped note acts like pressing the sound's own button, so it also drives that sound's <a href="#group">group</a>. The mapping is saved with the canvas.</p>
+  <p>Assigned pads wear their sound's colour, and turn dark while their note is held. One sound may be on several notes: the latest note wins. A mapped note acts like pressing the sound's own button, so it also drives that sound's <a href="#group">group</a>. The mapping is saved with the canvas.</p>
+  <p>Mapped notes and the <a href="#keyboard">Keyboard</a> work together. Hold a key from C1 up and the mapped sound plays at that key's pitch. If you stop or pause a sound yourself while a note or key is held, letting go of it does not undo what you did. A key on a paused sound plays it from where it stopped and pauses it again when you let go.</p>
 </div></section>
 
 <section id="tape"><h2><span>14. The Magnetophon</span></h2><div class="body">

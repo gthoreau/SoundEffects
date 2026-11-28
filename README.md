@@ -24,7 +24,7 @@ unsynchronised loopers you arrange spatially.
 
 ## Download
 
-**SoundEffects 0.6.0** — the app plus the **VST3** and **Audio Unit** plug-ins,
+**SoundEffects 0.6.1** — the app plus the **VST3** and **Audio Unit** plug-ins,
 universal (Apple Silicon + Intel), macOS 11 Big Sur or later.
 
 Download it from the
@@ -33,8 +33,8 @@ It comes one of two ways, and they install identically:
 
 | | |
 |---|---|
-| `SoundEffects-0.6.0-macOS.dmg` | A disk image. Open it and drag the app into Applications; the plug-ins are in its `Plug-ins` folder. |
-| `SoundEffects-0.6.0-macOS.zip` | The same in an archive, for when it came by email. Unzip, move the app into Applications. |
+| `SoundEffects-0.6.1-macOS.dmg` | A disk image. Open it and drag the app into Applications; the plug-ins are in its `Plug-ins` folder. |
+| `SoundEffects-0.6.1-macOS.zip` | The same in an archive, for when it came by email. Unzip, move the app into Applications. |
 
 <details>
 <summary>Why two formats?</summary>
@@ -150,9 +150,11 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SoundEffects.vst3 ~
   It is mono, the last note played sounding. In the app, tick your device in
   **Audio/Midi Setup**; in the plug-ins the DAW's MIDI plays it, window open or not.
 - **MIDI Mapping.** A panel that lets the twelve MIDI notes C0–B0 (notes 12–23,
-  which Ableton calls C-1 to B-1) play, pause and stop sounds by mixer slot, from
-  a controller or a sequencer. Each note has its own action at note start and at
-  note end. The mapping is saved with the canvas.
+  which Ableton calls C-1 to B-1) play, pause and stop sounds from a controller or
+  a sequencer. Each pad is assigned to a sound, wherever it sits in the mixer, and
+  has its own action at note start and at note end; **Push to All** copies one
+  pad's actions to the others. Keys from C1 up can bend a mapped sound's pitch
+  while it plays. The mapping is saved with the canvas.
 - **The Magnetophon.** A reel-to-reel tape recorder under the mixer. It records
   the main mix, one window's output, an input or the DAW into takes, plays them
   back (drag the tape to wind it by hand), and **Send** puts the whole tape, or
@@ -235,8 +237,9 @@ cmake -B native/build -S native -G Ninja && cmake --build native/build
 The plug-ins are the `SoundEffects_VST3` and `SoundEffects_AU` targets of the
 same build.
 
-The 0.6.0 work, its decisions and its journal are in
-[docs/0.6.0/PLAN.md](docs/0.6.0/PLAN.md); 0.5.0 is in
+The 0.6.1 work, its decisions and its journal are in
+[docs/0.6.1/PLAN.md](docs/0.6.1/PLAN.md); 0.6.0 is in
+[docs/0.6.0/PLAN.md](docs/0.6.0/PLAN.md), 0.5.0 in
 [docs/0.5.0/PLAN.md](docs/0.5.0/PLAN.md), 0.4.0 in
 [docs/0.4.0/PLAN.md](docs/0.4.0/PLAN.md), and what comes next is in
 [docs/0.4.0/perf-audit-plan.md](docs/0.4.0/perf-audit-plan.md).
