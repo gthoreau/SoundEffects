@@ -684,50 +684,97 @@ int main()
         }
     }
 
-    // --- MIDI mapping (v6): the twelve pads are saved with the canvas ------------
+    // --- MIDI mapping (v6, v7 in 0.6.1): the twelve pads are saved with the canvas --
     {
         using A = se::MapAction;
+        using P = se::EngineState::SavedPad;
         se::Engine e;
-        e.addWindow (rampDocument ("alpha", 1, 64));
-        check (se::captureEngineState (e).midiMap == std::array<se::MapPad, 12> {}, "midi map: a new canvas is empty");
-        e.midiMap().setPad (0,  { 0, A::play, A::pause });
-        e.midiMap().setPad (5,  { 3, A::stop, A::play });
-        e.midiMap().setPad (11, { 255, A::pause, A::play });
+        const uint64_t alpha = e.addWindow (rampDocument ("alpha", 1, 64));
+        const uint64_t beta  = e.addWindow (rampDocument ("beta", 1, 64));
+        const uint64_t gamma = e.addWindow (rampDocument ("gamma", 1, 64));
+        check (se::captureEngineState (e).midiMap == std::array<P, 12> {}, "midi map: a new canvas is empty");
+        e.midiMap().setPad (0,  { gamma, A::play, A::pause });
+        e.midiMap().setPad (5,  { alpha, A::stop, A::play });
+        e.midiMap().setPad (11, { 0, A::pause, A::play });
+        check (e.moveToSlot (gamma, 0), "midi map: (set up) gamma moved to the first strip");
 
-        const auto blob6 = se::serializeEngine (e);
-        se::EngineState back6;
-        check (se::parseEngineState (blob6.data(), blob6.size(), back6) && back6.sourceVersion == 6
-                 && se::serializeState (back6) == blob6, "midi map: the blob round-trips byte for byte");
+        const auto captured = se::captureEngineState (e);
+        check (captured.midiMap[0] == P { 2, A::play, A::pause } && captured.midiMap[5] == P { 0, A::stop, A::play }
+                 && captured.midiMap[11] == P { -1, A::pause, A::play },
+               "midi map: a pad is saved as its Sound's place in the file, whatever its strip");
+
+        const auto blob = se::serializeEngine (e);
+        se::EngineState back;
+        check (se::parseEngineState (blob.data(), blob.size(), back) && back.sourceVersion == 7
+                 && se::serializeState (back) == blob, "midi map: the v7 blob round-trips byte for byte");
         se::Engine again;
-        again.midiMap().setSlot (2, 1);
-        check (se::applyEngineState (again, back6), "midi map: opens");
-        bool same = true;
-        for (int i = 0; i < 12; ++i) same = same && again.midiMap().pad (i) == e.midiMap().pad (i);
-        check (same, "midi map: every pad restored, the canvas's own replaced");
+        again.addWindow (rampDocument ("other", 1, 64));
+        again.midiMap().setSound (2, again.windowIds().front());
+        check (se::applyEngineState (again, back), "midi map: opens");
+        const auto named = [&again] (int pad)
+        {
+            const auto* w = again.windowById (again.midiMap().pad (pad).sound);
+            return w != nullptr && w->uiDoc != nullptr ? w->uiDoc->name : std::string ("(none)");
+        };
+        check (named (0) == "gamma" && named (5) == "alpha" && named (11) == "(none)" && named (2) == "(none)"
+                 && again.midiMap().pad (0).end == A::pause && again.midiMap().pad (5).start == A::stop,
+               "midi map: every pad back on its Sound, the canvas's own replaced");
+        check (again.windowInSlot (0) == again.midiMap().pad (0).sound, "midi map: and gamma still in the first strip");
 
-        auto b5 = blob6;
+        // A Sound closed before the save: its pad is saved unassigned.
+        e.removeWindow (beta);
+        e.midiMap().setSound (3, alpha);
+        const auto closed = se::captureEngineState (e);
+        check (closed.midiMap[0].window == 1 && closed.midiMap[3].window == 0 && closed.midiMap[5].window == 0,
+               "midi map: indices follow the Windows left");
+
+        // v6 (0.6.0) named mixer slots: each reads as the Sound in that slot. Here
+        // slot 0 is gamma (index 2), slot 2 is beta (index 1), slot 9 nobody.
+        auto v6 = blob;
+        v6[4] = 6;
+        const size_t pads = v6.size() - 72;
+        const auto putLE = [] (std::vector<uint8_t>& b, size_t at, int32_t v)   // as the writer does
+        {
+            for (size_t k = 0; k < 4; ++k) b[at + k] = static_cast<uint8_t> ((static_cast<uint32_t> (v) >> (8 * k)) & 0xff);
+        };
+        const auto putSlot = [&v6, pads, &putLE] (int pad, int32_t slot) { putLE (v6, pads + static_cast<size_t> (pad) * 6, slot); };
+        putSlot (0, 0); putSlot (5, 2); putSlot (11, 9);
+        se::EngineState p6;
+        check (se::parseEngineState (v6.data(), v6.size(), p6) && p6.sourceVersion == 6
+                 && p6.midiMap[0].window == 2 && p6.midiMap[5].window == 1 && p6.midiMap[11].window == -1,
+               "midi map: a v6 file's slots read as the Sounds seated in them");
+        se::Engine six;
+        check (se::applyEngineState (six, p6), "midi map: a v6 file opens");
+        const auto* g6 = six.windowById (six.midiMap().pad (0).sound);
+        check (g6 != nullptr && g6->uiDoc->name == "gamma" && six.midiMap().pad (11).sound == 0,
+               "midi map: on the Sound that was in the slot, none for an empty slot");
+
+        auto b5 = blob;
         b5.resize (b5.size() - 72);
         b5[4] = 5;
         se::EngineState p5;
         check (se::parseEngineState (b5.data(), b5.size(), p5) && se::applyEngineState (again, p5)
                  && again.midiMap().empty(), "midi map: a v5 file opens with an empty map");
 
-        auto cut = blob6;
+        auto cut = blob;
         cut.pop_back();
         se::EngineState none;
         check (! se::parseEngineState (cut.data(), cut.size(), none), "midi map: a truncated map is refused");
 
-        auto junk = blob6;
+        auto junk = blob;
         junk[junk.size() - 1] = 77;   // pad B0's end action
         junk[junk.size() - 2] = 99;   // and its start
+        putLE (junk, junk.size() - 6, 500);   // and a Sound past the list
         se::EngineState pj;
         check (se::parseEngineState (junk.data(), junk.size(), pj) && pj.midiMap[11].start == A::play
-                 && pj.midiMap[11].end == A::stop, "midi map: unknown actions read as the defaults");
+                 && pj.midiMap[11].end == A::stop && pj.midiMap[11].window == -1,
+               "midi map: unknown actions read as the defaults, an unknown Sound as none");
 
         se::Engine importer;
-        importer.midiMap().setSlot (4, 0);
-        se::importEngineState (importer, back6);
-        check (importer.midiMap().pad (4).slot == 0 && importer.midiMap().pad (5).slot == se::MapPad::kNoSlot,
+        const uint64_t mine = importer.addWindow (rampDocument ("mine", 1, 64));
+        importer.midiMap().setSound (4, mine);
+        se::importEngineState (importer, back);
+        check (importer.midiMap().pad (4).sound == mine && importer.midiMap().pad (0).sound == 0,
                "midi map: Import Sound leaves the map alone");
     }
 

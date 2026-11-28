@@ -254,7 +254,7 @@ std::vector<uint8_t> serializeState (const EngineState& state)
     putF32 (out, state.masterGain);
     for (const auto& pad : state.midiMap)
     {
-        putI32 (out, pad.slot);
+        putI32 (out, pad.window);
         putU8 (out, static_cast<uint8_t> (pad.start));
         putU8 (out, static_cast<uint8_t> (pad.end));
     }
@@ -390,15 +390,27 @@ bool parseEngineState (const void* data, size_t sizeBytes, EngineState& out)
         MidiMap map;
         for (int i = 0; i < MidiMap::kPads; ++i)
         {
-            MapPad pad;
-            pad.slot = r.i32();
+            const int32_t who = r.i32();
             const uint8_t start = r.u8(), end = r.u8();
-            // A slot or an action we could not have written reads as none / the default.
-            if (pad.slot >= static_cast<int> (Engine::kMaxWindows)) pad.slot = MapPad::kNoSlot;
+            // An action we could not have written reads as the default.
+            MapPad pad;
             if (start <= static_cast<uint8_t> (MapAction::pause)) pad.start = static_cast<MapAction> (start);
             if (end <= static_cast<uint8_t> (MapAction::pause))   pad.end = static_cast<MapAction> (end);
             map.setPad (i, pad);   // makes the pair legal
-            parsed.midiMap[static_cast<size_t> (i)] = map.pad (i);
+
+            // v7: the Window's index; v6: a mixer slot, read as the Window seated
+            // in it. Anything that names no Window reads as none.
+            int window = -1;
+            if (version >= 7)
+                window = who >= 0 && static_cast<size_t> (who) < parsed.windows.size() ? who : -1;
+            else if (who >= 0)
+                for (size_t k = 0; k < parsed.windows.size(); ++k)
+                    if (parsed.windows[k].slot == who) { window = static_cast<int> (k); break; }
+
+            auto& saved = parsed.midiMap[static_cast<size_t> (i)];
+            saved.window = window;
+            saved.start = map.pad (i).start;
+            saved.end = map.pad (i).end;
         }
     }
 
@@ -455,14 +467,26 @@ EngineState captureEngineState (Engine& engine)
     state.windows.reserve (engine.numWindows());
     state.nextAssetId = engine.nextAssetId();
     state.masterGain = engine.masterGain();
-    for (int i = 0; i < MidiMap::kPads; ++i)
-        state.midiMap[static_cast<size_t> (i)] = engine.midiMap().pad (i);
 
+    std::vector<uint64_t> saved;   // the ids of state.windows, in order
     for (uint64_t id : engine.windowIds())
     {
         WindowState w;
         if (captureWindowState (engine, id, w))
+        {
             state.windows.push_back (std::move (w));
+            saved.push_back (id);
+        }
+    }
+
+    for (int i = 0; i < MidiMap::kPads; ++i)
+    {
+        const MapPad& pad = engine.midiMap().pad (i);
+        auto& out = state.midiMap[static_cast<size_t> (i)];
+        const auto at = std::find (saved.begin(), saved.end(), pad.sound);
+        out.window = pad.sound != 0 && at != saved.end() ? static_cast<int> (at - saved.begin()) : -1;
+        out.start = pad.start;
+        out.end = pad.end;
     }
 
     return state;
@@ -471,7 +495,7 @@ EngineState captureEngineState (Engine& engine)
 namespace {
 
 /** `assetId` 0 = a fresh one from the canvas's counter. */
-bool addFromState (Engine& engine, const WindowState& w, bool restore, uint32_t assetId)
+uint64_t addFromState (Engine& engine, const WindowState& w, bool restore, uint32_t assetId)
 {
     DocumentInit init;
     init.name      = w.name;
@@ -495,10 +519,10 @@ bool addFromState (Engine& engine, const WindowState& w, bool restore, uint32_t 
     doc->lastSelTrack  = std::max (doc->firstSelTrack, std::min (w.lastSelTrack, numTracks));
 
     const uint64_t id = engine.addWindow (std::move (doc), assetId);
-    if (id == 0) return false;   // full: keep what we can
+    if (id == 0) return 0;   // full: keep what we can
 
     auto* window = engine.windowById (id);
-    if (window == nullptr) return false;
+    if (window == nullptr) return 0;
 
     if (restore)
     {
@@ -524,7 +548,7 @@ bool addFromState (Engine& engine, const WindowState& w, bool restore, uint32_t 
         const auto dir = static_cast<PlayDirection> (w.direction);
         engine.setDirection (id, dir);
     }
-    return true;
+    return id;
 }
 
 } // namespace
@@ -548,15 +572,25 @@ bool applyEngineState (Engine& engine, const EngineState& state)
     // repeated id (a hand-edited file) gets a fresh one rather than share files.
     engine.setNextAssetId (state.nextAssetId);
     engine.setMasterGain (state.masterGain);
-    for (int i = 0; i < MidiMap::kPads; ++i)
-        engine.midiMap().setPad (i, state.midiMap[static_cast<size_t> (i)]);
     engine.setMasterMuted (false);   // never saved: a canvas opens unmuted
     engine.setTapeSoloed (false);    // nor this: a canvas opens with its Sounds' solos only
     std::set<uint32_t> seen;
+    std::vector<uint64_t> added;   // the new id of each of state.windows, 0 if it failed
     for (const auto& w : state.windows)
     {
         const bool keep = w.assetId != 0 && seen.insert (w.assetId).second;
-        complete = addFromState (engine, w, true, keep ? w.assetId : 0) && complete;
+        const uint64_t id = addFromState (engine, w, true, keep ? w.assetId : 0);
+        added.push_back (id);
+        complete = id != 0 && complete;
+    }
+
+    // The pads after the Windows: they name them by their place in the file.
+    for (int i = 0; i < MidiMap::kPads; ++i)
+    {
+        const auto& p = state.midiMap[static_cast<size_t> (i)];
+        const uint64_t sound = p.window >= 0 && static_cast<size_t> (p.window) < added.size()
+                                 ? added[static_cast<size_t> (p.window)] : 0;
+        engine.midiMap().setPad (i, { sound, p.start, p.end });
     }
 
     engine.normaliseSlots();
@@ -567,7 +601,7 @@ bool importEngineState (Engine& engine, const EngineState& state)
 {
     bool complete = true;
     for (const auto& w : state.windows)
-        complete = addFromState (engine, w, false, 0) && complete;   // an import is new to this canvas
+        complete = addFromState (engine, w, false, 0) != 0 && complete;   // an import is new to this canvas
 
     engine.normaliseSlots();
     return complete;

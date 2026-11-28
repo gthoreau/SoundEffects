@@ -4220,7 +4220,7 @@ static void midiMapTests()
     using A = se::MapAction;
     using C = se::MapCommand;
     se::MidiMap m;
-    check (m.empty() && m.pad (0).slot == se::MapPad::kNoSlot && m.pad (0).start == A::play && m.pad (0).end == A::stop,
+    check (m.empty() && m.pad (0).sound == 0 && m.pad (0).start == A::play && m.pad (0).end == A::stop,
            "map: empty pads start on Play and end on Stop");
     check (se::MidiMap::takes (12) && se::MidiMap::takes (23) && ! se::MidiMap::takes (11) && ! se::MidiMap::takes (24),
            "map: notes 12 to 23 only");
@@ -4237,58 +4237,61 @@ static void midiMapTests()
     check (m.pad (0).end == A::pause, "map: Play may end on Pause");
     m.setEnd (0, A::play);
     check (m.pad (0).end == A::pause, "map: but not on Play");
-    m.setPad (1, { -7, A::stop, A::stop });
-    check (m.pad (1).slot == se::MapPad::kNoSlot && m.pad (1).end == A::play, "map: a loaded pad is made legal");
+    m.setPad (1, { 0, A::stop, A::stop });
+    check (m.pad (1).sound == 0 && m.pad (1).end == A::play, "map: a loaded pad is made legal");
 
-    // C0 and C#0 on one Sound (slot 0), D0 on another, D#0 on an empty slot.
+    // C0 and C#0 on one Sound (101), D0 on another (102); D#0 on none.
     m.clear();
-    m.setSlot (0, 0);
-    m.setPad (1, { 0, A::pause, A::play });
-    m.setSlot (2, 1);
-    m.setSlot (3, 9);
-    std::vector<uint64_t> strips { 101, 102 };
-    const auto in = [&strips] (int slot) { return slot < (int) strips.size() ? strips[(size_t) slot] : uint64_t (0); };
+    m.setSound (0, 101);
+    m.setPad (1, { 101, A::pause, A::play });
+    m.setSound (2, 102);
     se::MidiMapPlayer p;
     C c;
 
-    check (p.noteOn (12, m, in, c) && c == C { 101, A::play, true }, "map: a note starts its slot's Sound");
+    check (p.noteOn (12, m, c) && c == C { 101, A::play, true }, "map: a note starts its pad's Sound");
     check (p.noteOff (12, c) && c == C { 101, A::stop, false }, "map: and ends it");
     check (! p.noteOff (12, c), "map: an end with no start does nothing");
-    check (! p.noteOn (15, m, in, c) && ! p.noteOff (15, c), "map: an empty slot does nothing");
-    check (! p.noteOn (16, m, in, c) && ! p.noteOn (60, m, in, c), "map: an empty pad and a keyboard note do nothing");
+    check (! p.noteOn (15, m, c) && ! p.noteOff (15, c), "map: a pad with no Sound does nothing");
+    check (! p.noteOn (60, m, c), "map: a keyboard note does nothing");
 
-    p.noteOn (12, m, in, c);
-    check (p.noteOn (13, m, in, c) && c == C { 101, A::pause, true }, "map: a second note on the Sound acts");
+    p.noteOn (12, m, c);
+    check (p.noteOn (13, m, c) && c == C { 101, A::pause, true }, "map: a second note on the Sound acts");
     check (! p.noteOff (12, c), "map: the earlier note's end does not cut the later one off");
     check (p.noteOff (13, c) && c == C { 101, A::play, false }, "map: the latest note's end acts");
 
-    p.noteOn (12, m, in, c);
-    p.noteOn (13, m, in, c);
+    p.noteOn (12, m, c);
+    p.noteOn (13, m, c);
     check (p.noteOff (13, c) && c.action == A::play, "map: the later note ends first, and acts");
     check (p.noteOff (12, c) && c == C { 101, A::stop, false }, "map: then the earlier one is the latest again");
 
-    p.noteOn (12, m, in, c);
-    p.noteOn (14, m, in, c);
+    p.noteOn (12, m, c);
+    p.noteOn (14, m, c);
     check (c.sound == 102 && p.noteOff (12, c) && c.sound == 101, "map: other Sounds are independent");
     p.noteOff (14, c);
 
-    p.noteOn (12, m, in, c);
-    p.noteOn (13, m, in, c);
-    check (p.noteOn (12, m, in, c) && c == C { 101, A::play, true } && ! p.noteOff (13, c),
+    p.noteOn (12, m, c);
+    p.noteOn (13, m, c);
+    check (p.noteOn (12, m, c) && c == C { 101, A::play, true } && ! p.noteOff (13, c),
            "map: a repeated start makes its note the latest");
     check (p.noteOff (12, c), "map: and its one end acts");
 
-    p.noteOn (12, m, in, c);
-    std::swap (strips[0], strips[1]);
+    p.noteOn (12, m, c);
+    m.setSound (0, 102);
     m.setEnd (0, A::pause);
     check (p.noteOff (12, c) && c == C { 101, A::stop, false },
            "map: a held note ends the Sound it started, as its pad then said");
-    check (p.noteOn (12, m, in, c) && c.sound == 102, "map: reordered strips change the next note's Sound");
+    check (p.noteOn (12, m, c) && c.sound == 102, "map: a reassigned pad plays its new Sound next");
     p.reset();
     check (! p.noteOff (12, c), "map: reset forgets");
 
-    std::swap (strips[0], strips[1]);
-    p.noteOn (12, m, in, c); p.noteOn (14, m, in, c); p.noteOn (13, m, in, c);
+    m.setSound (0, 101);
+    m.forget (101);
+    check (m.pad (0).sound == 0 && m.pad (1).sound == 0 && m.pad (1).start == A::pause && m.pad (2).sound == 102,
+           "map: a Sound forgotten unassigns its pads only, actions kept");
+    m.setSound (0, 101);
+    m.setSound (1, 101);
+    m.setEnd (0, A::stop);
+    p.noteOn (12, m, c); p.noteOn (14, m, c); p.noteOn (13, m, c);
     const auto ended = p.allOff();
     check (ended.size() == 2 && ended[0] == C { 101, A::play, false } && ended[1] == C { 102, A::stop, false },
            "map: all notes off ends each Sound once, as its latest note");
@@ -4306,13 +4309,13 @@ static void midiMapRouterTests()
     const uint64_t a = e.addWindow (loopDocument()), b = e.addWindow (loopDocument());
     renderBlocks (e, 1);
     se::MidiMapRouter r (e);
-    e.midiMap().setSlot (0, 0);                          // C0: slot 1, Play / Stop
-    e.midiMap().setPad (1, { 0, A::pause, A::play });    // C#0: the same Sound, Pause / Play
+    e.midiMap().setSound (0, a);                         // C0: Sound a, Play / Stop
+    e.midiMap().setPad (1, { a, A::pause, A::play });    // C#0: the same Sound, Pause / Play
     const auto state = [&e] (uint64_t id) { return e.windowById (id)->transport->uiState(); };
     const auto head  = [&e] (uint64_t id) { return e.windowById (id)->transport->uiPlayhead(); };
 
     r.noteOn (12); renderBlocks (e, 4);
-    check (state (a) == S::playing && state (b) == S::stopped, "route: a note plays its slot's Sound");
+    check (state (a) == S::playing && state (b) == S::stopped, "route: a note plays its pad's Sound");
     r.noteOn (13); renderBlocks (e, 1);
     check (state (a) == S::paused, "route: another note pauses it");
     r.noteOff (13); renderBlocks (e, 1);
@@ -4333,6 +4336,12 @@ static void midiMapRouterTests()
     r.noteOff (12); renderBlocks (e, 1);
     check (state (a) == S::stopped, "route: and ends on Stop");
 
+    // 0.6.1: the pad follows its Sound, not its mixer slot.
+    check (e.moveToSlot (b, 0) && e.windowInSlot (0) == b, "route: (set up) b moved to the first strip");
+    r.noteOn (12); renderBlocks (e, 1);
+    check (state (a) == S::playing && state (b) == S::stopped, "route: a reordered Mixer still plays the pad's Sound");
+    r.noteOff (12); renderBlocks (e, 1);
+
     r.reach = [a, b] (uint64_t) { return std::vector<uint64_t> { a, b }; };
     r.noteOn (12); renderBlocks (e, 3);
     check (state (a) == S::playing && state (b) == S::playing && head (a) == head (b), "route: a group starts together");
@@ -4351,6 +4360,10 @@ static void midiMapRouterTests()
     e.removeWindow (a);
     r.noteOff (12);
     check (pressed.size() == 3, "route: a Sound closed under a held note gets nothing more");
+    check (e.midiMap().pad (0).sound == 0 && e.midiMap().pad (1).sound == 0 && e.midiMap().pad (1).start == A::pause,
+           "route: closing a Sound unassigns its pads");
+    r.noteOn (12);
+    check (pressed.size() == 3, "route: and an unassigned pad does nothing");
 }
 
 // --- who owns a Sound the Keyboard is holding (0.6.1 step 2.1) ----------------
@@ -4400,7 +4413,7 @@ static void keyboardOwnershipTests()
             key = keys->baseNote();
             pads = std::make_unique<se::MidiMapRouter> (e);
             pads->afterCommand = [this] { keys->holdPitch(); };   // as the processor wires it
-            e.midiMap().setPad (0, { 0, A::play, A::pause });   // C0: slot 1, Play / Pause
+            e.midiMap().setPad (0, { w, A::play, A::pause });   // C0: the Sound, Play / Pause
         }
         S state() { return e.windowById (w)->transport->uiState(); }
         size_t head() { return e.windowById (w)->transport->uiPlayhead(); }
@@ -4509,7 +4522,7 @@ static void keyboardOwnershipTests()
     {   // A pad held on Pause / Play, the user's Stop in between: the note's end
         // must not start the Sound again.
         Rig r;
-        r.e.midiMap().setPad (1, { 0, A::pause, A::play });                // C#0
+        r.e.midiMap().setPad (1, { r.w, A::pause, A::play });                // C#0
         se::PlayOptions o; o.loop = true;
         r.e.play (r.w, o); renderBlocks (r.e, 2);
         r.pads->noteOn (13); renderBlocks (r.e, 1);
@@ -4521,7 +4534,7 @@ static void keyboardOwnershipTests()
     {   // The same pad with a key in between (resumes, then pauses again on its
         // release): that is no other hand, the note's end still resumes.
         Rig r;
-        r.e.midiMap().setPad (1, { 0, A::pause, A::play });
+        r.e.midiMap().setPad (1, { r.w, A::pause, A::play });
         se::PlayOptions o; o.loop = true;
         r.e.play (r.w, o); renderBlocks (r.e, 2);
         r.pads->noteOn (13); renderBlocks (r.e, 1);
@@ -4534,7 +4547,7 @@ static void keyboardOwnershipTests()
     {   // A pad held on Play / Stop, the user's Pause in between: the note's end
         // leaves it paused (Stop does not override a Pause the user made).
         Rig r;
-        r.e.midiMap().setPad (2, { 0, A::play, A::stop });                 // D0
+        r.e.midiMap().setPad (2, { r.w, A::play, A::stop });                 // D0
         r.pads->noteOn (14); renderBlocks (r.e, 2);
         r.e.pause (r.w); renderBlocks (r.e, 1);
         r.pads->noteOff (14); renderBlocks (r.e, 1);

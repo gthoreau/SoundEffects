@@ -81,6 +81,7 @@ bool Engine::removeWindow (uint64_t id)
 
     registry.erase (it);
     order.erase (std::remove (order.begin(), order.end(), id), order.end());
+    mapping.forget (id);   // its MIDI pads are unassigned (0.6.1)
     compactSlots();   // the strips below move up: no empty slots
     return true;
 }

@@ -1,9 +1,10 @@
 // MidiMap — Sounds played from MIDI notes (0.6.0 step 8).
 //
 // Twelve pads, one for each note C0..B0 (MIDI 12..23; the Keyboard's lowest key is
-// C1 = 24). A pad names a mixer slot (so reordering the Mixer changes the Sound) and
-// says what happens when its note starts and when it ends. Starting on Stop or Pause
-// forces the end to Play; starting on Play ends on Stop or Pause.
+// C1 = 24). A pad names a Sound (0.6.1: the Sound itself, whatever its mixer slot;
+// 0.6.0 named the slot) and says what happens when its note starts and when it
+// ends. Starting on Stop or Pause forces the end to Play; starting on Play ends on
+// Stop or Pause. Closing a Sound unassigns its pads (Engine::removeWindow).
 //
 // MidiMapPlayer turns notes into actions on Sounds. Per Sound, the most recent note
 // wins: a note-end acts only if its note is still the latest one holding the Sound
@@ -26,12 +27,11 @@ enum class MapAction : uint8_t { play = 0, stop = 1, pause = 2 };
 
 struct MapPad
 {
-    static constexpr int kNoSlot = -1;
-    int       slot  = kNoSlot;           // mixer slot, 0-based
+    uint64_t  sound = 0;                 // the Sound's (Window's) id, 0 = none
     MapAction start = MapAction::play;
     MapAction end   = MapAction::stop;
 
-    bool operator== (const MapPad& o) const noexcept { return slot == o.slot && start == o.start && end == o.end; }
+    bool operator== (const MapPad& o) const noexcept { return sound == o.sound && start == o.start && end == o.end; }
     bool operator!= (const MapPad& o) const noexcept { return ! (*this == o); }
 };
 
@@ -52,16 +52,20 @@ public:
     }
 
     const MapPad& pad (int i) const noexcept { return pads[index (i)]; }
-    /** Set a pad, made legal: a negative slot is none, and an end its start does not
-        allow becomes Play (after Stop or Pause) or Stop (after Play). */
+    /** Set a pad, made legal: an end its start does not allow becomes Play (after
+        Stop or Pause) or Stop (after Play). */
     void setPad (int i, MapPad p) noexcept
     {
-        if (p.slot < 0) p.slot = MapPad::kNoSlot;
         if (! endAllowed (p.start, p.end))
             p.end = p.start == MapAction::play ? MapAction::stop : MapAction::play;
         pads[index (i)] = p;
     }
-    void setSlot (int i, int slot) noexcept       { auto p = pad (i); p.slot = slot;   setPad (i, p); }
+    void setSound (int i, uint64_t sound) noexcept { auto p = pad (i); p.sound = sound; setPad (i, p); }
+    /** A Sound is gone: every pad on it is unassigned (its actions stay). */
+    void forget (uint64_t sound) noexcept
+    {
+        for (auto& p : pads) if (sound != 0 && p.sound == sound) p.sound = 0;
+    }
     void setStart (int i, MapAction a) noexcept   { auto p = pad (i); p.start = a;     setPad (i, p); }
     void setEnd (int i, MapAction a) noexcept     { auto p = pad (i); if (endAllowed (p.start, a)) { p.end = a; setPad (i, p); } }
     void clear() noexcept { pads = {}; }
@@ -90,15 +94,13 @@ struct MapCommand
 class MidiMapPlayer
 {
 public:
-    /** A note starts. `soundInSlot` (slot -> Sound id, 0 for none) answers for the
-        Mixer as it is now. False: nothing to do (not a pad, or its slot is empty). */
-    template <typename SoundInSlot>
-    bool noteOn (int note, const MidiMap& map, SoundInSlot&& soundInSlot, MapCommand& out)
+    /** A note starts. False: nothing to do (not a pad, or its pad has no Sound). */
+    bool noteOn (int note, const MidiMap& map, MapCommand& out)
     {
         if (! MidiMap::takes (note)) return false;
         drop (note);
         const MapPad& p = map.pad (note - MidiMap::kLowNote);
-        const uint64_t sound = p.slot == MapPad::kNoSlot ? 0 : static_cast<uint64_t> (soundInSlot (p.slot));
+        const uint64_t sound = p.sound;
         if (sound == 0) return false;
         held.push_back ({ note, sound, p.end });
         out = { sound, p.start, true };

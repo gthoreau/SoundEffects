@@ -37,11 +37,10 @@ public:
     void noteOn (int note)
     {
         MapCommand c;
-        const auto inSlot = [this] (int slot) { return engine.windowInSlot (slot); };
         if (! MidiMap::takes (note)) return;
         const size_t pad = static_cast<size_t> (note - MidiMap::kLowNote);
         ++struck[pad];
-        if (player.noteOn (note, engine.midiMap(), inSlot, c))
+        if (player.noteOn (note, engine.midiMap(), c))
         {
             send (c);
             left[pad] = engine.rollState (c.sound);

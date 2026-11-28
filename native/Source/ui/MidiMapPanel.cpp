@@ -10,7 +10,9 @@ MidiMapPanel::MidiMapPanel (se::Engine& e, se::MidiMapRouter& r) : engine (e), r
     addAndMakeVisible (sound);
     sound.onChange = [this] (int i)
     {
-        engine.midiMap().setSlot (selected, i - 1);   // item 0 is no Sound
+        // Item 0 is no Sound; item k the Sound in slot k-1 (the pad keeps that Sound
+        // wherever it moves in the Mixer, 0.6.1).
+        engine.midiMap().setSound (selected, i > 0 ? engine.windowInSlot (i - 1) : 0);
         refresh();
     };
 
@@ -41,6 +43,12 @@ MidiMapPanel::MidiMapPanel (se::Engine& e, se::MidiMapRouter& r) : engine (e), r
     showSelected();
 }
 
+int MidiMapPanel::slotOf (uint64_t id) const
+{
+    const auto* w = id != 0 ? engine.windowById (id) : nullptr;
+    return w != nullptr ? w->slot : -1;
+}
+
 void MidiMapPanel::select (int pad)
 {
     if (selected == pad) return;
@@ -53,7 +61,7 @@ void MidiMapPanel::select (int pad)
 void MidiMapPanel::showSelected()
 {
     const auto p = engine.midiMap().pad (selected);
-    sound.setSelectedIndex (p.slot + 1);
+    sound.setSelectedIndex (slotOf (p.sound) + 1);
     const auto set = [] (Os8Toggle& b, bool on, bool enabled)
     {
         b.setToggleState (on, juce::dontSendNotification);
@@ -69,9 +77,9 @@ void MidiMapPanel::showSelected()
 
 void MidiMapPanel::refresh()
 {
-    // The Sounds, by mixer slot. A pad may name a slot nobody sits in any more.
+    // The Sounds, by mixer slot.
     juce::StringArray now { "No sound assigned" };
-    const int top = juce::jmax (engine.highestSlot(), engine.midiMap().pad (selected).slot);
+    const int top = engine.highestSlot();
     for (int slot = 0; slot <= top; ++slot)
     {
         auto* w = engine.windowById (engine.windowInSlot (slot));
@@ -96,6 +104,11 @@ void MidiMapPanel::refresh()
             shown[n] = p;
             changed = mapChanged = true;
         }
+        if (const int slot = slotOf (shown[n].sound); slot != slots[n])
+        {
+            slots[n] = slot;                 // the pad's Sound moved in the Mixer
+            changed = mapChanged = true;
+        }
         if (const auto s = router.strikes (i); s != seenStrikes[n])
         {
             seenStrikes[n] = s;
@@ -105,10 +118,8 @@ void MidiMapPanel::refresh()
                      || (seenStrikes[n] != 0 && time - flashFrom[n] < kFlashMs);
         if (on != lit[n]) { lit[n] = on; changed = true; }
 
-        // The coat of the Sound in the pad's slot: it changes with the slot's
-        // occupant, Sound ▸ Color and Hide Color Theme.
-        const auto* w = shown[n].slot != se::MapPad::kNoSlot
-                            ? engine.windowById (engine.windowInSlot (shown[n].slot)) : nullptr;
+        // The coat of the pad's Sound: it changes with Sound ▸ Color and Hide Color Theme.
+        const auto* w = shown[n].sound != 0 ? engine.windowById (shown[n].sound) : nullptr;
         const auto face = w != nullptr ? os8::themeColourFor (w) : os8::colour::macos8Gray;
         if (face != faces[n]) { faces[n] = face; changed = true; }
     }
@@ -136,7 +147,7 @@ void MidiMapPanel::paint (juce::Graphics& g)
     {
         const auto n = static_cast<size_t> (i);
         const auto r = padBounds (i);
-        const bool pressed = i == selected, assigned = shown[n].slot != se::MapPad::kNoSlot, on = lit[n];
+        const bool pressed = i == selected, assigned = slots[n] >= 0, on = lit[n];
 
         juce::Path face;
         face.addRoundedRectangle (r.toFloat(), 3.0f);
@@ -160,7 +171,7 @@ void MidiMapPanel::paint (juce::Graphics& g)
         g.setColour (ink);
         text (kNames[i], os8::TextStyle::largeLabel, x, y + 5.0f, 40.0f, 14.0f, juce::Justification::horizontallyCentred);
         if (assigned || pressed) g.drawRect (r.getX() + 12, r.getY() + 19, 16, 16, 1);
-        text (assigned ? juce::String (shown[n].slot + 1) : juce::String ("--"), os8::TextStyle::xSmallLabel,
+        text (assigned ? juce::String (slots[n] + 1) : juce::String ("--"), os8::TextStyle::xSmallLabel,
               x, y + 22.5f, 40.0f, 9.0f, juce::Justification::horizontallyCentred);
     }
 
