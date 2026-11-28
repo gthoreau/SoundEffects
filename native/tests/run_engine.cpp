@@ -4316,6 +4316,11 @@ static void midiMapRouterTests()
 
     r.noteOn (12); renderBlocks (e, 4);
     check (state (a) == S::playing && state (b) == S::stopped, "route: a note plays its pad's Sound");
+    check (r.isDown (0) && ! r.isDown (3), "route: the pad's note is down");
+    r.noteOn (15);
+    check (r.isDown (3), "route: a pad with no Sound shows its note down too");
+    r.noteOff (15);
+    check (! r.isDown (3), "route: and up");
     r.noteOn (13); renderBlocks (e, 1);
     check (state (a) == S::paused, "route: another note pauses it");
     r.noteOff (13); renderBlocks (e, 1);

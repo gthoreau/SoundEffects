@@ -1,12 +1,15 @@
 // MidiMapPanel — the MIDI Mapping side panel's content ("channel-midi-mapping"
-// 1451:10974, its twelve note-pads 1451:10840).
+// 1507:27476, its note-pads 1450:10209; 0.6.1).
 //
-// Twelve pads, C0..B0, each showing the mixer slot of the Sound it plays (0.6.1:
-// the pad follows the Sound, not the slot) and wearing that Sound's theme colour (the design's macos8-gray, as it stays with the Color Theme
-// hidden); the selected pad's
-// Sound and what happens when its note starts and ends are set below. It edits the
-// canvas's map (Engine::midiMap) directly. A pad lights while its note comes in
-// ([NATIVE]: the design draws no such state).
+// Twelve pads, C0..B0. A pad shows the mixer slot of the Sound it plays (the pad
+// follows the Sound, not the slot) and wears that Sound's theme colour (the
+// design's macos8-gray, which stays grey with the Color Theme hidden). The pads
+// latch: a click pushes one down and releases the one that was, a click on the
+// down pad releases it. With none down the settings area asks for a note; with one
+// down it holds the pad's Sound and what its note's start and end do, and Push to
+// All (3.3). An incoming note shows the pad Triggered (150 ms at least). The panel
+// opens with no pad down, and which one is down is not saved. It edits the canvas's
+// map (Engine::midiMap) directly.
 
 #pragma once
 
@@ -29,26 +32,32 @@ public:
     void paint (juce::Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
 
-    /** The design's 261 px panel less its title bar and frame. */
-    static constexpr int kContentHeight = 238;
+    /** The design's 218 px panel less its title bar and frame. */
+    static constexpr int kContentHeight = 195;
+
+    /** The pad that is down, -1 for none. */
+    int padDown() const noexcept { return selected; }
+    /** Push pad `pad` down (-1 releases), as a click would. */
+    void select (int pad);
+
+    /** How a pad is drawn, every state of "note-pad" 1450:10209. Public for the
+        offline renders. `face` is the assigned pad's theme colour. */
+    static void paintPad (juce::Graphics&, juce::Rectangle<int>, const juce::String& name, int slot,
+                          bool down, bool triggered, juce::Colour face);
 
 private:
-    static juce::Rectangle<int> padBounds (int i) { return { 9 + 42 * (i % 6), 28 + 42 * (i / 6), 40, 40 }; }
-    void select (int pad);
+    static juce::Rectangle<int> padBounds (int i) { return { 9 + 42 * (i % 6), 4 + 42 * (i / 6), 40, 40 }; }
     /** The mixer slot of Sound `id` (0-based), -1 for none. */
     int slotOf (uint64_t id) const;
-    /** The dropdown and the radios, from the selected pad. */
+    /** The settings area, from the pad that is down. */
     void showSelected();
 
     se::Engine& engine;
     se::MidiMapRouter& router;
-    int selected = 0;
+    int selected = -1;
 
-    Os8Dropdown sound;
-    // Start: Play, Stop, Pause. End: Stop, Pause, Play (the design's order).
-    Os8Toggle startPlay { "Play", Os8Toggle::Shape::radio }, startStop { "Stop", Os8Toggle::Shape::radio },
-              startPause { "Pause", Os8Toggle::Shape::radio }, endStop { "Stop", Os8Toggle::Shape::radio },
-              endPause { "Pause", Os8Toggle::Shape::radio }, endPlay { "Play", Os8Toggle::Shape::radio };
+    Os8Dropdown sound, start, end;
+    Os8Button pushToAll { "Push to All" };
 
     // What was last drawn, so refresh() repaints only on a change.
     std::array<se::MapPad, se::MidiMap::kPads> shown {};

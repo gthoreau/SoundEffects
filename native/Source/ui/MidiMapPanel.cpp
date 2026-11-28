@@ -3,42 +3,93 @@
 namespace {
 const char* const kNames[se::MidiMap::kPads] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 constexpr uint32_t kFlashMs = 150;   // a note shorter than a tick still shows
+
+// Where things sit in the content (1507:27476 less its 1 px frame and title bar).
+constexpr int kInfoY = 94;                         // "Registers MIDI notes ..."
+constexpr int kNotchRuleY = 111;                   // the rule with its notch
+constexpr int kNotchX = 129;                       // the notch, 10 px wide, centred
+constexpr int kSettingsX = 8, kSettingsY = 120, kSettingsW = 252, kSettingsH = 67;
+constexpr int kSoundY = kSettingsY + 4;            // the Sound dropdown
+constexpr int kSettingsRuleY = kSettingsY + 29;    // the rule under it
+constexpr int kLabelsY = kSettingsY + 36;          // "Note start:" / "Note End:"
+constexpr int kActionsY = kSettingsY + 50;         // their dropdowns
+constexpr int kEndX = kSettingsX + 90, kActionW = 76;
+constexpr int kPushX = kSettingsX + 180, kPushY = kSettingsY + 47, kPushW = 72, kPushH = 20;
+
+// The menus, in the design's order: the start's Play, Stop, Pause; the end's
+// Stop, Pause, Play.
+const se::MapAction kStarts[] = { se::MapAction::play, se::MapAction::stop, se::MapAction::pause };
+const se::MapAction kEnds[]   = { se::MapAction::stop, se::MapAction::pause, se::MapAction::play };
+const char* const kActionNames[] = { "Play", "Stop", "Pause" };   // by MapAction value
+
+int indexOf (const se::MapAction (&list)[3], se::MapAction a)
+{
+    for (int i = 0; i < 3; ++i) if (list[i] == a) return i;
+    return 0;
 }
+
+/** The V the rule makes under the pads (Frame 5 of 1507:27476): three-pixel
+    diagonals in the separator's colours, from (0, 0) down to (4, 4) and up to (9, 0). */
+void paintNotch (juce::Graphics& g, juce::Point<int> o)
+{
+    using namespace os8::colour;
+    const juce::Colour rows[] = { gray200, gray400, white };
+    const int xs[] = { 0, 1, 2, 3, 4, 6, 7, 8, 9 };
+    const int ys[] = { 0, 1, 2, 3, 4, 3, 2, 1, 0 };
+    for (int k = 0; k < 9; ++k)
+        for (int r = 0; r < 3; ++r)
+        {
+            g.setColour (rows[r]);
+            g.fillRect (o.x + xs[k], o.y + ys[k] + r, 1, 1);
+        }
+}
+} // namespace
 
 MidiMapPanel::MidiMapPanel (se::Engine& e, se::MidiMapRouter& r) : engine (e), router (r)
 {
-    addAndMakeVisible (sound);
+    for (auto* c : { &sound, &start, &end })
+    {
+        addChildComponent (*c);
+        c->setWantsKeyboardFocus (false);
+        c->setMouseClickGrabsKeyboardFocus (false);
+    }
+    addChildComponent (pushToAll);
+    pushToAll.setTextStyle (os8::TextStyle::smallLabel);
+    pushToAll.setWantsKeyboardFocus (false);
+    pushToAll.setEnabled (false);   // 0.6.1 step 3.3
+
     sound.onChange = [this] (int i)
     {
         // Item 0 is no Sound; item k the Sound in slot k-1 (the pad keeps that Sound
-        // wherever it moves in the Mixer, 0.6.1).
+        // wherever it moves in the Mixer).
+        if (selected < 0) return;
         engine.midiMap().setSound (selected, i > 0 ? engine.windowInSlot (i - 1) : 0);
         refresh();
+        showSelected();
+    };
+    start.setItems ({ kActionNames[0], kActionNames[1], kActionNames[2] });
+    start.onChange = [this] (int i)
+    {
+        if (selected < 0) return;
+        engine.midiMap().setStart (selected, kStarts[i]);   // the end follows if it must
+        refresh();
+        showSelected();
+    };
+    end.setItems ({ "Stop", "Pause", "Play" });
+    end.onChange = [this] (int i)
+    {
+        if (selected < 0) return;
+        engine.midiMap().setEnd (selected, kEnds[i]);
+        refresh();
+        showSelected();
     };
 
-    const struct { Os8Toggle* button; bool start; se::MapAction action; juce::Point<int> at; } radios[] = {
-        { &startPlay,  true,  se::MapAction::play,  { 95, 194 } },
-        { &startStop,  true,  se::MapAction::stop,  { 144, 194 } },
-        { &startPause, true,  se::MapAction::pause, { 201, 194 } },
-        { &endStop,    false, se::MapAction::stop,  { 95, 214 } },
-        { &endPause,   false, se::MapAction::pause, { 144, 214 } },
-        { &endPlay,    false, se::MapAction::play,  { 201, 214 } },
-    };
-    for (const auto& radio : radios)
-    {
-        auto& b = *radio.button;
-        addAndMakeVisible (b);
-        b.setWantsKeyboardFocus (false);
-        b.setMouseClickGrabsKeyboardFocus (false);
-        b.setBounds (radio.at.x, radio.at.y, b.preferredWidth(), os8::kToggleSize);
-        b.onClick = [this, start = radio.start, action = radio.action]
-        {
-            if (start) engine.midiMap().setStart (selected, action);
-            else       engine.midiMap().setEnd (selected, action);
-            showSelected();
-        };
-    }
-    sound.setBounds (57, 169, 203, os8::kDropdownHeight);
+    sound.setBounds (kSettingsX, kSoundY, kSettingsW, os8::kDropdownHeight);
+    start.setBounds (kSettingsX, kActionsY, kActionW, os8::kDropdownHeight);
+    end.setBounds (kEndX, kActionsY, kActionW, os8::kDropdownHeight);
+    pushToAll.setBounds (kPushX, kPushY, kPushW, kPushH);
+
+    slots.fill (-1);
     refresh();
     showSelected();
 }
@@ -51,36 +102,40 @@ int MidiMapPanel::slotOf (uint64_t id) const
 
 void MidiMapPanel::select (int pad)
 {
-    if (selected == pad) return;
-    selected = pad;
-    refresh();
+    const int now = pad >= 0 && pad < se::MidiMap::kPads ? pad : -1;
+    if (selected == now) return;
+    selected = now;
     showSelected();
     repaint();
 }
 
 void MidiMapPanel::showSelected()
 {
+    const bool down = selected >= 0;
+    for (juce::Component* c : { (juce::Component*) &sound, (juce::Component*) &start,
+                                (juce::Component*) &end, (juce::Component*) &pushToAll })
+        c->setVisible (down);
+    if (! down) return;
+
     const auto p = engine.midiMap().pad (selected);
-    sound.setSelectedIndex (slotOf (p.sound) + 1);
-    const auto set = [] (Os8Toggle& b, bool on, bool enabled)
-    {
-        b.setToggleState (on, juce::dontSendNotification);
-        b.setEnabled (enabled);
-    };
-    set (startPlay,  p.start == se::MapAction::play,  true);
-    set (startStop,  p.start == se::MapAction::stop,  true);
-    set (startPause, p.start == se::MapAction::pause, true);
-    set (endStop,  p.end == se::MapAction::stop,  se::MidiMap::endAllowed (p.start, se::MapAction::stop));
-    set (endPause, p.end == se::MapAction::pause, se::MidiMap::endAllowed (p.start, se::MapAction::pause));
-    set (endPlay,  p.end == se::MapAction::play,  se::MidiMap::endAllowed (p.start, se::MapAction::play));
+    const bool assigned = slotOf (p.sound) >= 0;
+    sound.setSelectedIndex (assigned ? slotOf (p.sound) + 1 : 0);
+
+    start.setSelectedIndex (indexOf (kStarts, p.start));
+    end.setSelectedIndex (indexOf (kEnds, p.end));
+    juce::Array<int> barred;   // the ends this start does not allow
+    for (int i = 0; i < 3; ++i)
+        if (! se::MidiMap::endAllowed (p.start, kEnds[i])) barred.add (i);
+    end.setDisabledItems (barred);
+    start.setEnabled (assigned);
+    end.setEnabled (assigned);
 }
 
 void MidiMapPanel::refresh()
 {
     // The Sounds, by mixer slot.
-    juce::StringArray now { "No sound assigned" };
-    const int top = engine.highestSlot();
-    for (int slot = 0; slot <= top; ++slot)
+    juce::StringArray now { "No Sound" };
+    for (int slot = 0; slot <= engine.highestSlot(); ++slot)
     {
         auto* w = engine.windowById (engine.windowInSlot (slot));
         const auto name = w != nullptr && w->uiDoc != nullptr ? juce::String::fromUTF8 (w->uiDoc->name.c_str())
@@ -106,7 +161,7 @@ void MidiMapPanel::refresh()
         }
         if (const int slot = slotOf (shown[n].sound); slot != slots[n])
         {
-            slots[n] = slot;                 // the pad's Sound moved in the Mixer
+            slots[n] = slot;                 // the pad's Sound moved in the Mixer, or closed
             changed = mapChanged = true;
         }
         if (const auto s = router.strikes (i); s != seenStrikes[n])
@@ -114,8 +169,7 @@ void MidiMapPanel::refresh()
             seenStrikes[n] = s;
             flashFrom[n] = time;
         }
-        const bool on = router.isHeld (se::MidiMap::kLowNote + i)
-                     || (seenStrikes[n] != 0 && time - flashFrom[n] < kFlashMs);
+        const bool on = router.isDown (i) || (seenStrikes[n] != 0 && time - flashFrom[n] < kFlashMs);
         if (on != lit[n]) { lit[n] = on; changed = true; }
 
         // The coat of the pad's Sound: it changes with Sound ▸ Color and Hide Color Theme.
@@ -123,68 +177,88 @@ void MidiMapPanel::refresh()
         const auto face = w != nullptr ? os8::themeColourFor (w) : os8::colour::macos8Gray;
         if (face != faces[n]) { faces[n] = face; changed = true; }
     }
-    if (mapChanged) showSelected();   // a loaded canvas, a renamed or moved Sound
+    if (mapChanged) showSelected();   // a loaded canvas, a renamed, moved or closed Sound
     if (changed) repaint();
 }
 
 void MidiMapPanel::mouseDown (const juce::MouseEvent& e)
 {
     for (int i = 0; i < se::MidiMap::kPads; ++i)
-        if (padBounds (i).contains (e.getPosition())) { select (i); return; }
+        if (padBounds (i).contains (e.getPosition()))
+        {
+            select (selected == i ? -1 : i);   // push-on / push-off
+            return;
+        }
+}
+
+void MidiMapPanel::paintPad (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& name, int slot,
+                             bool down, bool triggered, juce::Colour face)
+{
+    using namespace os8::colour;
+    const bool assigned = slot >= 0;
+
+    juce::Path shape;
+    shape.addRoundedRectangle (r.toFloat(), 3.0f);
+    if (! down) os8::dropShadow (g, shape, 1.0f, 1.0f, black.withAlpha (0.25f));
+    g.setColour (triggered ? (assigned ? gray600 : gray500) : (assigned ? face : gray000));
+    g.fillPath (shape);
+    if (down)
+    {
+        os8::innerShadow (g, shape, -3.0f, -3.0f, 0, juce::Colour (0xfffffdfd).withAlpha (0.6f));
+        os8::innerShadow (g, shape,  3.0f,  3.0f, 0, gray600.withAlpha (0.5f));
+    }
+    else
+    {
+        os8::innerShadow (g, shape, -3.0f, -3.0f, 0, gray400.withAlpha (0.8f));
+        os8::innerShadow (g, shape,  3.0f,  3.0f, 0, juce::Colour (0xfffffdfd).withAlpha (0.8f));
+    }
+    os8::strokeInside (g, r.toFloat(), 3.0f, 1.0f, black);
+
+    // Triggered: an assigned pad's letter, number and box in its Sound's colour, an
+    // empty one's in white.
+    const auto ink = ! triggered ? black : assigned ? face : white;
+    const auto x = static_cast<float> (r.getX()), y = static_cast<float> (r.getY());
+    g.setColour (ink);
+    os8::drawText (g, name, os8::TextStyle::largeLabel, { x, y + 5.0f, 40.0f, 14.0f }, juce::Justification::horizontallyCentred);
+    if (assigned) g.drawRect (r.getX() + 12, r.getY() + 19, 16, 16, 1);
+    os8::drawText (g, assigned ? juce::String (slot + 1) : juce::String ("--"), os8::TextStyle::xSmallLabel,
+                   { x + 12.0f, y + 22.5f, 16.0f, 9.0f }, juce::Justification::horizontallyCentred);
 }
 
 void MidiMapPanel::paint (juce::Graphics& g)
 {
     using namespace os8::colour;
-    const auto text = [&g] (const juce::String& s, os8::TextStyle style, float x, float y, float w, float h,
-                            juce::Justification j = juce::Justification::left)
-    { os8::drawText (g, s, style, { x, y, w, h }, j); };
-
-    g.setColour (black);
-    text ("Assign sounds to MIDI notes:", os8::TextStyle::smallLabel, 9.0f, 8.0f, 250.0f, 10.0f);
 
     for (int i = 0; i < se::MidiMap::kPads; ++i)
     {
         const auto n = static_cast<size_t> (i);
-        const auto r = padBounds (i);
-        const bool pressed = i == selected, assigned = slots[n] >= 0, on = lit[n];
-
-        juce::Path face;
-        face.addRoundedRectangle (r.toFloat(), 3.0f);
-        if (! pressed) os8::dropShadow (g, face, 1.0f, 1.0f, black.withAlpha (0.25f));
-        g.setColour (on ? juce::Colour (0xff333333) : assigned ? faces[n] : juce::Colour (0xffeeeeee));
-        g.fillPath (face);
-        if (pressed)
-        {
-            os8::innerShadow (g, face, -3.0f, -3.0f, 0, juce::Colour (0xfffffdfd).withAlpha (on ? 0.25f : 0.6f));
-            os8::innerShadow (g, face,  3.0f,  3.0f, 0, juce::Colour (0xff333333).withAlpha (0.5f));
-        }
-        else
-        {
-            os8::innerShadow (g, face, -3.0f, -3.0f, 0, juce::Colour (0xff9d9d9d).withAlpha (0.8f));
-            os8::innerShadow (g, face,  3.0f,  3.0f, 0, juce::Colour (0xfffffdfd).withAlpha (on ? 0.25f : 0.8f));
-        }
-        os8::strokeInside (g, r.toFloat(), 3.0f, 1.0f, black);
-
-        const auto ink = on ? white : black;
-        const auto x = static_cast<float> (r.getX()), y = static_cast<float> (r.getY());
-        g.setColour (ink);
-        text (kNames[i], os8::TextStyle::largeLabel, x, y + 5.0f, 40.0f, 14.0f, juce::Justification::horizontallyCentred);
-        if (assigned || pressed) g.drawRect (r.getX() + 12, r.getY() + 19, 16, 16, 1);
-        text (assigned ? juce::String (slots[n] + 1) : juce::String ("--"), os8::TextStyle::xSmallLabel,
-              x, y + 22.5f, 40.0f, 9.0f, juce::Justification::horizontallyCentred);
+        paintPad (g, padBounds (i), kNames[i], slots[n], i == selected, lit[n], faces[n]);
     }
 
-    g.setColour (black);
-    text ("Registers MIDI notes from C0 to B0", os8::TextStyle::xSmallLabel, 9.0f, 120.0f, 250.0f, 9.0f);
+    g.setColour (gray500);
+    os8::drawText (g, "Registers MIDI notes C0 to B0 (Ableton C-1 to B-1)", os8::TextStyle::xSmallLabel,
+                   { 9.0f, (float) kInfoY, 250.0f, 9.0f });
 
-    // The menus' separator rule ("menu_separator" 560:6713).
-    os8::paintSeparator (g, { 0, 137 }, getWidth());
+    // The rule under the pads, with its notch pointing at the settings.
+    os8::paintSeparator (g, { 0, kNotchRuleY }, kNotchX);
+    paintNotch (g, { kNotchX, kNotchRuleY });
+    os8::paintSeparator (g, { kNotchX + 10, kNotchRuleY }, getWidth() - kNotchX - 10);
 
+    if (selected < 0)
+    {
+        g.setColour (gray200);
+        g.fillRect (kSettingsX, kSettingsY, kSettingsW, kSettingsH);
+        g.setColour (black);
+        const float cx = (float) kSettingsX, top = (float) kSettingsY + 23.5f;
+        os8::drawText (g, "Select a MIDI note", os8::TextStyle::smallLabel,
+                       { cx, top, (float) kSettingsW, 10.0f }, juce::Justification::horizontallyCentred);
+        os8::drawText (g, "to assign a Sound", os8::TextStyle::smallLabel,
+                       { cx, top + 9.8f, (float) kSettingsW, 10.0f }, juce::Justification::horizontallyCentred);
+        return;
+    }
+
+    os8::paintSeparator (g, { kSettingsX, kSettingsRuleY }, kSettingsW);
     g.setColour (black);
-    text ("Selected note: " + juce::String (kNames[selected]) + "0", os8::TextStyle::smallLabel,
-          8.0f, 151.0f, 200.0f, 10.0f);
-    text ("Sound:", os8::TextStyle::smallLabel, 8.0f, 172.5f, 45.0f, 10.0f);
-    text ("At note start:", os8::TextStyle::smallLabel, 8.0f, 195.0f, 86.0f, 10.0f);
-    text ("At note end:", os8::TextStyle::smallLabel, 8.0f, 215.0f, 86.0f, 10.0f);
+    os8::drawText (g, "Note start:", os8::TextStyle::smallLabel, { (float) kSettingsX, (float) kLabelsY, 80.0f, 10.0f });
+    os8::drawText (g, "Note End:", os8::TextStyle::smallLabel, { (float) kEndX, (float) kLabelsY, 80.0f, 10.0f });
 }

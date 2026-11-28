@@ -48,6 +48,9 @@
 #include "ui/MacWindowChrome.h"
 #include "ui/Os8Alert.h"
 #include "ui/Os8Gallery.h"
+#include "ui/MidiMapPanel.h"
+#include "ui/SidePanel.h"
+#include "ui/AppPrefs.h"
 #include "engine/Import.h"
 #include "engine/Project.h"
 
@@ -751,6 +754,16 @@ public:
             return;
         }
 
+        // The MIDI Mapping panel (0.6.1) in the four variants of 1507:27476 and the
+        // eight pad states of 1450:10209, at 1x and 2x, with the Color Theme hidden
+        // (the design's macos8-gray): the comparison with Figma's exports.
+        if (const int i = args.indexOf ("--midimap-snapshot"); i >= 0 && i + 1 < args.size())
+        {
+            setApplicationReturnValue (writeMidiMapSnapshot (juce::File (args[i + 1].unquoted())) ? 0 : 1);
+            quit();
+            return;
+        }
+
         // The Edit and Selection menus' popups (step 7), each as a 1x PNG with its
         // frame and shadow — the pixel diff against "Popups-settings" 543:7841.
         if (const int i = args.indexOf ("--edit-snapshot"); i >= 0 && i + 1 < args.size())
@@ -911,6 +924,75 @@ private:
                 ok = writePng (image, dir.getChildFile (juce::String (m.name) + suffix)) && ok;
             }
         }
+        return ok;
+    }
+
+    /** See --midimap-snapshot. */
+    static bool writeMidiMapSnapshot (const juce::File& dir)
+    {
+        dir.createDirectory();
+        const bool themeWas = AppPrefs::get().colorThemeShown();
+        AppPrefs::get().setColorThemeShown (false);
+
+        se::Engine engine;
+        engine.prepare (44100.0, 512);
+        for (int k = 0; k < 4; ++k)
+        {
+            se::DocumentInit init;
+            init.name = "[Sound-name]";
+            init.numTracks = 1;
+            engine.addWindow (std::make_unique<se::SoundDocument> (init));
+        }
+        se::MidiMapRouter router (engine);
+        const auto ids = engine.windowIds();
+
+        bool ok = true;
+        const auto shoot = [&ok, &dir] (juce::Component& c, const juce::String& name)
+        {
+            for (const float scale : { 1.0f, 2.0f })
+            {
+                const auto png = dir.getChildFile (name + (scale > 1.0f ? "@2x.png" : ".png"));
+                ok = writePng (c.createComponentSnapshot (c.getLocalBounds(), true, scale), png) && ok;
+            }
+        };
+
+        // 1: no pad down. 2: D#0 down, no Sound. 3: D#0 down on Sound 4, Play / Pause.
+        engine.midiMap().setSound (0, ids[0]);
+        engine.midiMap().setSound (1, ids[1]);
+        engine.midiMap().setSound (2, ids[2]);
+        {
+            MidiMapPanel content (engine, router);
+            SidePanel panel ("MIDI Mapping", content);
+            panel.setSize (270, MidiMapPanel::kContentHeight + os8::kTitleBarHeight + 2);   // 218, as designed
+            shoot (panel, "panel-1-none-down");
+            content.select (3);
+            shoot (panel, "panel-2-down-no-sound");
+            engine.midiMap().setPad (3, { ids[3], se::MapAction::play, se::MapAction::pause });
+            content.refresh();
+            shoot (panel, "panel-3-down-sound");
+        }
+
+        // The pad states, as laid out in 1450:10209: up / down x assigned / not x
+        // triggered / not, on gray-000.
+        {
+            struct Pads : juce::Component
+            {
+                void paint (juce::Graphics& g) override
+                {
+                    g.fillAll (os8::colour::gray000);
+                    const bool down[] = { false, false, true, true };
+                    const bool trig[] = { false, true, false, true };
+                    for (int row = 0; row < 2; ++row)
+                        for (int col = 0; col < 4; ++col)
+                            MidiMapPanel::paintPad (g, { 11 + 50 * col, 11 + 50 * row, 40, 40 }, "C#",
+                                                    row == 0 ? 98 : -1, down[col], trig[col], os8::colour::macos8Gray);
+                }
+            } pads;
+            pads.setSize (212, 112);
+            shoot (pads, "pads");
+        }
+
+        AppPrefs::get().setColorThemeShown (themeWas);
         return ok;
     }
 

@@ -40,6 +40,7 @@ public:
         if (! MidiMap::takes (note)) return;
         const size_t pad = static_cast<size_t> (note - MidiMap::kLowNote);
         ++struck[pad];
+        down[pad] = true;
         if (player.noteOn (note, engine.midiMap(), c))
         {
             send (c);
@@ -52,13 +53,21 @@ public:
     void noteOff (int note)
     {
         MapCommand c;
+        if (MidiMap::takes (note)) down[static_cast<size_t> (note - MidiMap::kLowNote)] = false;
         if (! player.noteOff (note, c)) return;
         if (engine.rollState (c.sound) != left[static_cast<size_t> (note - MidiMap::kLowNote)]) return;
         send (c);
     }
-    void allOff() { for (const auto& c : player.allOff()) send (c); }
+    void allOff()
+    {
+        down.fill (false);
+        for (const auto& c : player.allOff()) send (c);
+    }
     /** A note holding a Sound (not one on an empty pad: see strikes). */
     bool isHeld (int note) const noexcept { return player.isHeld (note); }
+    /** Is pad `i`'s note down, assigned or not (the panel's Triggered look)? */
+    bool isDown (int i) const noexcept
+    { return i >= 0 && i < MidiMap::kPads && down[static_cast<size_t> (i)]; }
     /** How many notes pad `i` has had, assigned or not: the panel lights on a change. */
     uint32_t strikes (int i) const noexcept
     { return i >= 0 && i < MidiMap::kPads ? struck[static_cast<size_t> (i)] : 0; }
@@ -105,6 +114,7 @@ private:
     Engine& engine;
     MidiMapPlayer player;
     std::array<uint32_t, MidiMap::kPads> struck {};
+    std::array<bool, MidiMap::kPads> down {};
     std::array<TransportState, MidiMap::kPads> left {};   // as each pad's last start left its Sound
 };
 
