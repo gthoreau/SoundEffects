@@ -4288,6 +4288,20 @@ static void midiMapTests()
     m.forget (101);
     check (m.pad (0).sound == 0 && m.pad (1).sound == 0 && m.pad (1).start == A::pause && m.pad (2).sound == 102,
            "map: a Sound forgotten unassigns its pads only, actions kept");
+    // Push to All (0.6.1): the pad's start and end on every pad with a Sound.
+    {
+        se::MidiMap q;
+        q.setSound (0, 101);
+        q.setPad (1, { 102, A::stop, A::play });
+        q.setPad (2, { 0, A::pause, A::play });     // no Sound: left alone
+        q.setPad (3, { 103, A::play, A::stop });
+        q.setStart (0, A::play); q.setEnd (0, A::pause);
+        q.pushToAll (0);
+        check (q.pad (1) == se::MapPad { 102, A::play, A::pause } && q.pad (3) == se::MapPad { 103, A::play, A::pause }
+                 && q.pad (0) == se::MapPad { 101, A::play, A::pause },
+               "map: Push to All copies start and end to every assigned pad");
+        check (q.pad (2) == se::MapPad { 0, A::pause, A::play }, "map: and leaves an unassigned pad as it was");
+    }
     m.setSound (0, 101);
     m.setSound (1, 101);
     m.setEnd (0, A::stop);

@@ -56,7 +56,15 @@ MidiMapPanel::MidiMapPanel (se::Engine& e, se::MidiMapRouter& r) : engine (e), r
     addChildComponent (pushToAll);
     pushToAll.setTextStyle (os8::TextStyle::smallLabel);
     pushToAll.setWantsKeyboardFocus (false);
-    pushToAll.setEnabled (false);   // 0.6.1 step 3.3
+    pushToAll.setEnabled (false);   // until Note start or Note End is changed
+    pushToAll.onClick = [this]
+    {
+        if (selected < 0) return;
+        engine.midiMap().pushToAll (selected);
+        edited = false;                 // back to its disabled state
+        refresh();
+        showSelected();
+    };
 
     sound.onChange = [this] (int i)
     {
@@ -71,7 +79,9 @@ MidiMapPanel::MidiMapPanel (se::Engine& e, se::MidiMapRouter& r) : engine (e), r
     start.onChange = [this] (int i)
     {
         if (selected < 0) return;
+        const auto was = engine.midiMap().pad (selected);
         engine.midiMap().setStart (selected, kStarts[i]);   // the end follows if it must
+        edited = edited || engine.midiMap().pad (selected) != was;
         refresh();
         showSelected();
     };
@@ -79,7 +89,9 @@ MidiMapPanel::MidiMapPanel (se::Engine& e, se::MidiMapRouter& r) : engine (e), r
     end.onChange = [this] (int i)
     {
         if (selected < 0) return;
+        const auto was = engine.midiMap().pad (selected);
         engine.midiMap().setEnd (selected, kEnds[i]);
+        edited = edited || engine.midiMap().pad (selected) != was;
         refresh();
         showSelected();
     };
@@ -105,6 +117,7 @@ void MidiMapPanel::select (int pad)
     const int now = pad >= 0 && pad < se::MidiMap::kPads ? pad : -1;
     if (selected == now) return;
     selected = now;
+    edited = false;                     // Push to All belongs to the pad edited
     showSelected();
     repaint();
 }
@@ -129,6 +142,7 @@ void MidiMapPanel::showSelected()
     end.setDisabledItems (barred);
     start.setEnabled (assigned);
     end.setEnabled (assigned);
+    pushToAll.setEnabled (assigned && edited);
 }
 
 void MidiMapPanel::refresh()

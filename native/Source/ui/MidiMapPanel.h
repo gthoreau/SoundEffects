@@ -7,7 +7,8 @@
 // latch: a click pushes one down and releases the one that was, a click on the
 // down pad releases it. With none down the settings area asks for a note; with one
 // down it holds the pad's Sound and what its note's start and end do, and Push to
-// All (3.3). An incoming note shows the pad Triggered (150 ms at least). The panel
+// All, which a change of Note start or Note End enables: it copies both to every
+// pad that has a Sound, then greys again (as it does when another pad goes down). An incoming note shows the pad Triggered (150 ms at least). The panel
 // opens with no pad down, and which one is down is not saved. It edits the canvas's
 // map (Engine::midiMap) directly.
 
@@ -55,6 +56,9 @@ private:
     se::Engine& engine;
     se::MidiMapRouter& router;
     int selected = -1;
+    /** Note start or Note End changed on the down pad since it went down or since
+        Push to All: what enables Push to All. */
+    bool edited = false;
 
     Os8Dropdown sound, start, end;
     Os8Button pushToAll { "Push to All" };

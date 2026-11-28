@@ -68,6 +68,14 @@ public:
     }
     void setStart (int i, MapAction a) noexcept   { auto p = pad (i); p.start = a;     setPad (i, p); }
     void setEnd (int i, MapAction a) noexcept     { auto p = pad (i); if (endAllowed (p.start, a)) { p.end = a; setPad (i, p); } }
+    /** Push to All (0.6.1): pad `from`'s start and end go to every pad that has a
+        Sound, `from` included; unassigned pads keep theirs. */
+    void pushToAll (int from) noexcept
+    {
+        const MapPad source = pad (from);
+        for (auto& p : pads)
+            if (p.sound != 0) { p.start = source.start; p.end = source.end; }
+    }
     void clear() noexcept { pads = {}; }
     bool empty() const noexcept
     {
