@@ -695,17 +695,11 @@ void WindowComponent::paint (Graphics& g)
     if (g.clipRegionIntersects (tracksArea())) paintTracks (g, *d, silenced);
     if (g.clipRegionIntersects (zoomArea().withTrimmedBottom (-1))) paintZoomBar (g, *d);
 
-    // Source is joined to Record by a short groove ("Menu_separator", 8 x 2): the
-    // source feeds the recording.
+    // Source is joined to Record by a short groove ("menu_separator", 8 x 3, centred
+    // on Source's middle row): the source feeds the recording.
     {
         const auto t = transportArea();
-        const float x = (float) (t.getCentreX() - 114 + 50), y = (float) t.getY() + 18.0f;
-        const juce::Colour rules[] = { gray200, gray400, gray500, white };
-        for (int i = 0; i < 4; ++i)
-        {
-            g.setColour (rules[i]);
-            g.fillRect (juce::Rectangle<float> (x, y + (float) i * 0.5f, 8.0f, 0.5f));
-        }
+        os8::paintSeparator (g, { t.getCentreX() - 114 + 50, t.getY() + 18 }, 8);
     }
 
     paintGrip (g);

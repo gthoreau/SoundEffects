@@ -167,14 +167,8 @@ void MidiMapPanel::paint (juce::Graphics& g)
     g.setColour (black);
     text ("Registers MIDI notes from C0 to B0", os8::TextStyle::xSmallLabel, 9.0f, 120.0f, 250.0f, 9.0f);
 
-    // The menus' separator rule, 2 px.
-    const juce::uint32 rule[] = { 0xffd9d9d9, 0xff9d9d9d, 0xff666666, 0xffffffff };
-    for (int i = 0; i < 4; ++i)
-    {
-        g.setColour (juce::Colour (rule[i]));
-        g.fillRect (juce::Rectangle<float> (0.0f, 137.0f + 0.5f * static_cast<float> (i),
-                                            static_cast<float> (getWidth()), 0.5f));
-    }
+    // The menus' separator rule ("menu_separator" 560:6713).
+    os8::paintSeparator (g, { 0, 137 }, getWidth());
 
     g.setColour (black);
     text ("Selected note: " + juce::String (kNames[selected]) + "0", os8::TextStyle::smallLabel,

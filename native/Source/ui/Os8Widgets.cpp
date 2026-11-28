@@ -140,16 +140,9 @@ void Os8LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce
 
     if (item.isSeparator)
     {
-        // "Menu_separator" 560:6713: four half-pixel rules — light, mid, dark, white —
-        // which a 1x screen blends into a two-row groove. As wide as a row.
-        const float y = (float) area.getCentreY() - 1.0f;
-        const juce::Colour rules[] = { gray200, gray400, gray500, white };
-        for (int i = 0; i < 4; ++i)
-        {
-            g.setColour (rules[i]);
-            g.fillRect (juce::Rectangle<float> ((float) (area.getX() + kItemLeft), y + (float) i * 0.5f,
-                                                (float) contentWidth, 0.5f));
-        }
+        // "menu_separator" 560:6713 at the top of its slot (the row above already
+        // ends with its 1 px gap), as wide as a row.
+        os8::paintSeparator (g, { area.getX() + kItemLeft, area.getY() }, contentWidth);
         return;
     }
 

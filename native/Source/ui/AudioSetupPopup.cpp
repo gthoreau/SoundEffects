@@ -123,14 +123,8 @@ public:
         label ("Buffer Size:", rateY + 28);
         label ("Midi inputs:", midiListY() + middle);
 
-        // "Menu_separator": four half-pixel rules.
-        const juce::Colour rules[] = { colour::gray200, colour::gray400, colour::gray500, colour::white };
-        for (int i = 0; i < 4; ++i)
-        {
-            g.setColour (rules[i]);
-            g.fillRect (juce::Rectangle<float> (0.0f, (float) (rateY + 54) + (float) i * 0.5f,
-                                                (float) kContentW, 0.5f));
-        }
+        // "menu_separator" 560:6713 (rows 339–341 of 1447:9160's content).
+        os8::paintSeparator (g, { 0, rateY + 54 }, kContentW);
     }
 
 private:

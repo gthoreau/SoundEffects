@@ -15,7 +15,7 @@ namespace {
 // at the window's right and bottom are transparent — room for the drop shadow.
 constexpr int kRowInset = 2;          // highlight x offset inside the frame
 constexpr int kRow = 16, kRowGap = 2;
-constexpr int kSeparator = 4;         // 2 px groove + 2 px gap
+constexpr int kSeparator = 5;         // 3 px rule + 2 px gap ("menu_separator" 560:6713)
 constexpr int kLabelX = kRowInset + 19;
 constexpr int kIconX = kRowInset + 20, kIconLabelX = kRowInset + 37;
 constexpr int kRightColumn = 16;      // shortcut's right edge sits this far in
@@ -124,14 +124,8 @@ void Os8AppMenuLookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, con
 
     if (item.isSeparator)
     {
-        // "Menu_separator": four half-pixel rules, blended into a 2 px groove at 1x.
-        const juce::Colour rules[] = { gray200, gray400, gray500, white };
-        for (int i = 0; i < 4; ++i)
-        {
-            g.setColour (rules[i]);
-            g.fillRect (juce::Rectangle<float> ((float) (x + kRowInset), (float) y + (float) i * 0.5f,
-                                                (float) inner, 0.5f));
-        }
+        // "menu_separator" 560:6713 at the top of its slot, as wide as a row.
+        os8::paintSeparator (g, { x + kRowInset, y }, inner);
         return;
     }
 

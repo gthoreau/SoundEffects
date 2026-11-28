@@ -115,7 +115,7 @@ public:
 
     static constexpr int kBorder = 2;
     static constexpr int kItemHeight = 16, kItemGap = 1;
-    static constexpr int kSeparatorHeight = 6;
+    static constexpr int kSeparatorHeight = os8::kSeparatorRule + kItemGap;   // rule, then the rows' 1 px gap
 };
 
 /** Text field 327:4482 around a JUCE TextEditor.

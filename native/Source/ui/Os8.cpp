@@ -828,6 +828,17 @@ void paintMenuFrame (juce::Graphics& g, juce::Rectangle<float> frame)
     strokeInside (g, frame, 0.0f, 1.0f, black);
 }
 
+void paintSeparator (juce::Graphics& g, juce::Point<int> o, int width)
+{
+    using namespace colour;
+    const juce::Colour rows[kSeparatorRule] = { gray200, gray400, white };
+    for (int i = 0; i < kSeparatorRule; ++i)
+    {
+        g.setColour (rows[i]);
+        g.fillRect (o.x, o.y + i, width, 1);
+    }
+}
+
 void paintTransportButton (juce::Graphics& g, juce::Point<int> o, icon::Id id, TransportState state)
 {
     using namespace colour;

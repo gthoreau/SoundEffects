@@ -301,6 +301,11 @@ inline constexpr int kDirectionMenuWidth = 72, kDirectionMenuHeight = 27, kDirec
     inner bands, a black inside stroke and a hard 1 px drop shadow. */
 void paintMenuFrame (juce::Graphics&, juce::Rectangle<float>);
 
+/** "menu_separator" 560:6713 (0.6.1): three whole-pixel rows from `topLeft`, gray-200,
+    gray-400, white. The one painter for every separator and groove in the app. */
+inline constexpr int kSeparatorRule = 3;
+void paintSeparator (juce::Graphics&, juce::Point<int> topLeft, int width);
+
 // --- title bars ("window-bar" 293:8807, "bar-handle" 522:4634) ----------------
 
 inline constexpr int kTitleBarHeight = 21;
