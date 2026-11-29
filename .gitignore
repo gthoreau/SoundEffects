@@ -13,8 +13,7 @@ native/dist/
 # not need a Node toolchain to run.
 native/tests/build/
 
-# Machine-local Claude Code state. .claude/launch.json IS tracked — it is the
-# shared dev-server config.
+# Machine-local Claude Code state.
 .claude/settings.local.json
 .claude/worktrees/
 

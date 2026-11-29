@@ -13,11 +13,11 @@
  * proves it still matches the fork.
  */
 
-import windowsJson from "./resources/windows.json" with { type: "json" };
-import dialogsJson from "./resources/dialogs.json" with { type: "json" };
-import menusJson from "./resources/menus.json" with { type: "json" };
-import controlsJson from "./resources/controls.json" with { type: "json" };
-import stringsJson from "./resources/strings.json" with { type: "json" };
+import windowsJson from "./windows.json" with { type: "json" };
+import dialogsJson from "./dialogs.json" with { type: "json" };
+import menusJson from "./menus.json" with { type: "json" };
+import controlsJson from "./controls.json" with { type: "json" };
+import stringsJson from "./strings.json" with { type: "json" };
 
 /** QuickDraw's rect, and its order: top, left, bottom, right. */
 export interface Rect {

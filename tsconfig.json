@@ -13,7 +13,7 @@
     "noFallthroughCasesInSwitch": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["vitest/globals", "vite/client"]
+    "types": ["vitest/globals"]
   },
   "include": ["src", "tests"]
 }

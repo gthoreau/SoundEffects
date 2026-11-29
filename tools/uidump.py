@@ -4,14 +4,14 @@
 Steps 2–6 ported DSP out of C source and disassembly. The UI chrome needs no
 porting: menus, windows, dialogs, controls and the whole first-person string
 corpus are *already declarative data* sitting in the resource fork. This reads
-them out verbatim into `src/ui/resources/*.json`, which is what the shell then
+them out verbatim into `src/resources/*.json`, which is what the shell then
 renders. Nothing here interprets or prettifies — a bevel is a rendering choice,
 a rect is a fact.
 
 The fork is gitignored (regenerate from `soundeffects-092.sit`), so the JSON is
 the committed artifact. Re-run after any re-extraction:
 
-    python3 tools/uidump.py            # writes src/ui/resources/
+    python3 tools/uidump.py            # writes src/resources/
     python3 tools/uidump.py --check    # exits nonzero if the JSON is stale
 """
 import json
@@ -22,7 +22,7 @@ import sys
 import rez
 
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_DIR = os.path.join(_REPO, "src", "ui", "resources")
+OUT_DIR = os.path.join(_REPO, "src", "resources")
 
 
 def _pstr(d, p):

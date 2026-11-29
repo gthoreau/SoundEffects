@@ -29,10 +29,8 @@ import {
   hierarchicalSubmenuID,
   rectHeight,
   rectWidth,
-} from "../src/ui/resources.js";
-import { chromeFor, WindowProc } from "../src/ui/window.js";
-import { EditVerb, editMenuLabel, errorString, fill, lines } from "../src/ui/strings.js";
-import { menuTitle } from "../src/ui/menubar.js";
+} from "../src/resources/resources.js";
+import { EditVerb, editMenuLabel, errorString, fill, lines } from "../src/resources/strings.js";
 
 describe("WIND templates match SPEC §3", () => {
   // §3: "initial frame 454×252 px at (20, 50)".
@@ -74,15 +72,13 @@ describe("WIND templates match SPEC §3", () => {
    */
   it("the document window is zoomNoGrow, contradicting §3's 'resizable'", () => {
     const w = getWind(Res.wind.document);
-    expect(w.procID).toBe(WindowProc.zoomNoGrow);
-    expect(chromeFor(w.procID)).toEqual({ titled: true, zoomBox: true, growBox: false });
+    expect(w.procID).toBe(12); // zoomNoGrow: zoom box, no grow box
   });
 
   // §3 explicitly grants the Chunk List a grow box, and the resource agrees.
   it("the Chunk List has a grow box, per §3", () => {
     const w = getWind(Res.wind.chunkList);
-    expect(w.procID).toBe(WindowProc.zoomDocProc);
-    expect(chromeFor(w.procID).growBox).toBe(true);
+    expect(w.procID).toBe(8); // zoomDocProc: zoom box and grow box
   });
 
   it("the close box comes from goAway, not from the procID", () => {
@@ -118,9 +114,8 @@ describe("MENU templates match SPEC §4", () => {
     ]);
   });
 
-  it("the Apple menu's title is Chicago's 0x14, rendered as ", () => {
+  it("the Apple menu's title is Chicago's 0x14, the Apple glyph", () => {
     expect(getMenu(Res.menu.apple).title).toBe("\x14");
-    expect(menuTitle(getMenu(Res.menu.apple))).toBe("");
   });
 
   // §4's File menu: New ⌘N · Open… ⌘O · Close ⌘W · Save ⌘S · Quit ⌘Q.
