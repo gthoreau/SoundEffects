@@ -800,10 +800,21 @@ void CanvasComponent::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
     // This only fires for clicks that missed every Window (the world layer does
-    // not intercept), so it means "click on the board" — deselect. Panning is a
-    // view gesture, not a selection one, and must leave the selection alone.
-    if (! panMode) selectWindow (0);
-    if (! panMode) return;
+    // not intercept), so it means "click on the board" — deselect, and a drag from
+    // here is a marquee (0.7.0). A ⇧-press keeps the selection: its drag adds.
+    // Panning is a view gesture, not a selection one, and must leave the selection
+    // alone.
+    if (! panMode)
+    {
+        if (! e.mods.isLeftButtonDown()) return;
+        marquee.add = e.mods.isShiftDown();
+        if (! marquee.add) selectWindow (0);
+        marquee.atPress = selection;
+        marquee.anchor = world.getLocalPoint (this, e.position);
+        marquee.pointer = e.position;
+        marquee.active = false;   // until the pointer has moved
+        return;
+    }
     panDragging = true;
     panDragStart = e.position;
     panAtDragStart = pan;
@@ -811,13 +822,95 @@ void CanvasComponent::mouseDown (const juce::MouseEvent& e)
 
 void CanvasComponent::mouseDrag (const juce::MouseEvent& e)
 {
+    if (! panMode && e.mods.isLeftButtonDown())
+    {
+        if (! marquee.active && e.getDistanceFromDragStart() < 3) return;
+        if (! marquee.active) { marquee.active = true; marquee.startTimerHz (60); }
+        marquee.pointer = e.position;
+        updateMarquee();
+        return;
+    }
     if (! panDragging) return;
     setPan (panAtDragStart + (e.position - panDragStart));
 }
 
 void CanvasComponent::mouseUp (const juce::MouseEvent&)
 {
+    if (marquee.active) endMarquee (false);
     panDragging = false;
+}
+
+// --- marquee (0.7.0) ----------------------------------------------------------
+
+juce::Rectangle<float> CanvasComponent::marqueeWorldRect() const
+{
+    return juce::Rectangle<float> (marquee.anchor, world.getLocalPoint (this, marquee.pointer));
+}
+
+void CanvasComponent::updateMarquee()
+{
+    // Touched = the rectangle meets the Window's bounds (Figma, the Finder). The
+    // world's children run back to front, so the frontmost touched one ends last.
+    const auto r = marqueeWorldRect();
+    std::vector<uint64_t> touched;
+    for (auto* child : world.getChildren())
+        if (auto* wc = dynamic_cast<WindowComponent*> (child); wc != nullptr && wc->isVisible())
+            if (r.intersects (wc->getBounds().toFloat()))
+                touched.push_back (wc->windowId());
+
+    if (selection.marquee (marquee.atPress, touched, marquee.add)) selectionChanged();
+    repaint();
+}
+
+void CanvasComponent::marqueeEdgeScroll()
+{
+    if (! marquee.active) { marquee.stopTimer(); return; }
+    // Past an edge, the board slides the other way, faster the further out.
+    const auto overshoot = [] (float v, float lo, float hi)
+    {
+        if (v < lo) return lo - v;
+        if (v > hi) return hi - v;
+        return 0.0f;
+    };
+    const auto p = marquee.pointer;
+    const juce::Point<float> step { std::clamp (overshoot (p.x, 0.0f, (float) getWidth()), -30.0f, 30.0f) * 0.5f,
+                                    std::clamp (overshoot (p.y, 0.0f, (float) getHeight()), -30.0f, 30.0f) * 0.5f };
+    if (step.isOrigin()) return;
+    const auto before = pan;
+    setPan (pan + step);
+    if (pan != before) updateMarquee();
+}
+
+void CanvasComponent::endMarquee (bool cancel)
+{
+    marquee.active = false;
+    marquee.stopTimer();
+    if (cancel && ! (selection == marquee.atPress))
+    {
+        selection = marquee.atPress;
+        selectionChanged();
+    }
+    repaint();
+}
+
+void CanvasComponent::paintOverChildren (juce::Graphics& g)
+{
+    if (! marquee.active) return;
+    // PROVISIONAL (no Figma node): a 1 px dotted black outline, no fill, as the
+    // Mac OS 8 Finder's.
+    const auto r = getLocalArea (&world, marqueeWorldRect()).toNearestInt();
+    if (r.getWidth() < 1 && r.getHeight() < 1) return;
+    g.setColour (juce::Colours::black);
+    for (int x = r.getX(); x <= r.getRight(); x += 2)
+    {
+        g.fillRect (x, r.getY(), 1, 1);
+        g.fillRect (x, r.getBottom(), 1, 1);
+    }
+    for (int y = r.getY(); y <= r.getBottom(); y += 2)
+    {
+        g.fillRect (r.getX(), y, 1, 1);
+        g.fillRect (r.getRight(), y, 1, 1);
+    }
 }
 
 void CanvasComponent::RightPan::mouseDown (const juce::MouseEvent& e)
@@ -882,6 +975,7 @@ bool CanvasComponent::keyPressed (const juce::KeyPress& k)
         land (false);   // everything glides back
         return true;
     }
+    if (code == juce::KeyPress::escapeKey && marquee.active) { endMarquee (true); return true; }
     if (code == juce::KeyPress::escapeKey && panMode) { setPanMode (false); return true; }
     if (code == '0') { resetView(); return true; }
     return false;

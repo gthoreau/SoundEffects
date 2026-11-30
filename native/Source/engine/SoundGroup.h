@@ -11,6 +11,7 @@
 //   ⇧-click on a member           it leaves (the last one left stays selected: there
 //                                 is no multi-selection to leave)
 //   a member closed               it leaves
+//   marquee (0.7.0)               see marquee(): the Sounds a rectangle touches
 //
 // The members are kept in the order they were last clicked, so the primary is
 // always the last one, and when it leaves, the one clicked before it takes over.
@@ -77,6 +78,28 @@ public:
         order.clear();
         return true;
     }
+
+    /** A marquee on the canvas (0.7.0), while it is dragged: the selection becomes
+        `atPress` (the selection when the press went down) given `touched`, the
+        Windows the rectangle touches, BACK TO FRONT.
+          plain drag   the touched ones alone; the frontmost is primary; none = nothing
+          ⇧-drag       `atPress` plus the touched non-members; the frontmost of those
+                       is primary, else `atPress`'s primary stays
+        Called again at every move with the same `atPress`, so Windows join and leave
+        as the rectangle grows and shrinks. Returns whether anything changed. */
+    bool marquee (const SoundGroup& atPress, const std::vector<uint64_t>& touched, bool add)
+    {
+        std::vector<uint64_t> next;
+        if (add) next = atPress.order;
+        for (uint64_t id : touched)   // back to front: the frontmost ends up last = primary
+            if (id != 0 && std::find (next.begin(), next.end(), id) == next.end())
+                next.push_back (id);
+        if (next == order) return false;
+        order = std::move (next);
+        return true;
+    }
+
+    bool operator== (const SoundGroup& o) const noexcept { return order == o.order; }
 
 private:
     bool erase (uint64_t id)

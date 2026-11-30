@@ -3941,6 +3941,36 @@ static void soundGroupTests()
     check (g.close (6) && g.primary() == 0, "group: closing the last leaves nothing selected");
 }
 
+// --- marquee (0.7.0 step 2.3) ------------------------------------------------
+
+static void marqueeTests()
+{
+    using Ids = std::vector<uint64_t>;
+    se::SoundGroup atPress;
+    atPress.click (1);
+    atPress.shiftClick (2);   // { 1, 2 }, primary 2
+
+    se::SoundGroup g = atPress;
+    check (g.marquee (atPress, Ids ({ 5, 3, 4 }), false) && g.members() == Ids ({ 5, 3, 4 }) && g.primary() == 4,
+           "marquee: a plain drag replaces the selection; the frontmost touched is primary");
+    check (! g.marquee (atPress, Ids ({ 5, 3, 4 }), false), "marquee: the same rectangle changes nothing");
+    check (g.marquee (atPress, Ids ({ 5 }), false) && g.members() == Ids { 5 } && ! g.isGroup(),
+           "marquee: shrinking it lets Windows go again");
+    check (g.marquee (atPress, Ids {}, false) && g.primary() == 0, "marquee: touching nothing selects nothing");
+
+    g = atPress;
+    check (g.marquee (atPress, Ids ({ 3, 2, 4 }), true) && g.members() == Ids ({ 1, 2, 3, 4 }) && g.primary() == 4,
+           "marquee: a shift-drag adds; the frontmost newcomer is primary");
+    check (g.marquee (atPress, Ids ({ 1 }), true) && g.members() == Ids ({ 1, 2 }) && g.primary() == 2,
+           "marquee: touching only members keeps the primary held at the press");
+    check (! g.marquee (atPress, Ids {}, true) && g == atPress, "marquee: a shift-drag touching nothing keeps the selection");
+
+    g.marquee (atPress, Ids ({ 7, 8 }), false);
+    g = atPress;   // Escape: the canvas puts back the selection held at the press
+    check (g == atPress && g.primary() == 2, "marquee: cancelled, the selection held at the press is back");
+    check (g.marquee (atPress, Ids ({ 0, 9 }), false) && g.members() == Ids { 9 }, "marquee: id 0 is not a Sound");
+}
+
 // --- multi-selection (0.6.0 step 7.3): shared functions ---------------------
 
 static void groupMuteSoloTests()
@@ -4860,6 +4890,7 @@ int main()
     midiNoteTests();
     keyboardVoiceTests();
     soundGroupTests();
+    marqueeTests();
     groupMuteSoloTests();
     batchTests();
     batchConcurrencyTests();

@@ -135,6 +135,7 @@ public:
                        std::function<bool (uint64_t)> recordReady);
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -293,6 +294,26 @@ private:
 
     float zoom = 1.0f;
     juce::Point<float> pan { 0.0f, 0.0f };   // canvas px offset of the world origin
+
+    /** Marquee selection (0.7.0): a drag from the empty canvas selects the Windows
+        the rectangle touches (se::SoundGroup::marquee). The anchor is kept in world
+        coordinates so it stays put while the canvas scrolls at its edges. */
+    struct Marquee : juce::Timer
+    {
+        explicit Marquee (CanvasComponent& c) : owner (c) {}
+        void timerCallback() override { owner.marqueeEdgeScroll(); }
+        CanvasComponent& owner;
+        bool active = false, add = false;
+        juce::Point<float> anchor;       // world
+        juce::Point<float> pointer;      // canvas, last seen
+        se::SoundGroup atPress;
+    };
+    Marquee marquee { *this };
+    /** The rectangle in world coordinates, anchor to the pointer. */
+    juce::Rectangle<float> marqueeWorldRect() const;
+    void updateMarquee();
+    void marqueeEdgeScroll();
+    void endMarquee (bool cancel);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CanvasComponent)
 };
