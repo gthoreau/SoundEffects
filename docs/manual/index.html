@@ -471,12 +471,15 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
     <tr><td><code>SoundEffects.vst3</code></td><td><code>~/Library/Audio/Plug-Ins/VST3</code> (create the folder if it is not there)</td></tr>
     <tr><td><code>SoundEffects.component</code></td><td><code>~/Library/Audio/Plug-Ins/Components</code></td></tr>
   </table>
+  <p><code>~</code> is your home folder: this <code>Library</code> is your own, which the Finder hides (<strong>Go to Folder…</strong> reaches it). The computer-wide <code>/Library/Audio/Plug-Ins/…</code> folders at the root of the disk work too, for every user, but need an administrator password.</p>
   <p>Restart your DAW, or rescan its plug-ins. In Ableton Live, SoundEffects is under <strong>Plug-ins → SoundEffects</strong>.</p>
   <ul>
-    <li>If an older <code>SoundEffects.vst3</code> is in <code>/Library/Audio/Plug-Ins/VST3</code> (the computer-wide folder), replace or remove it so the DAW does not find two.</li>
-    <li>If the DAW will not load a downloaded plug-in, clear the quarantine flag:</li>
+    <li>Keep one copy of each: if an older one is in the other <code>Library</code>, replace or remove it so the DAW does not find two.</li>
+    <li>If the DAW will not load a downloaded plug-in, clear the quarantine flag where you put it. In your own <code>Library</code>:</li>
   </ul>
   <pre><code>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SoundEffects.vst3 ~/Library/Audio/Plug-Ins/Components/SoundEffects.component</code></pre>
+  <p>In the computer-wide <code>/Library</code> (it asks for your password):</p>
+  <pre><code>sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/SoundEffects.vst3 /Library/Audio/Plug-Ins/Components/SoundEffects.component</code></pre>
   <div class="note"><b>MPE:</b> pitch slide from an MPE controller reaches the Audio Unit. The VST3 wrapper has no note-expression support yet, so use the AU when you want it.</div>
 </div></section>
 

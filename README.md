@@ -87,18 +87,29 @@ The `Plug-ins` folder holds `SoundEffects.vst3` and `SoundEffects.component`
 | `SoundEffects.vst3` | into `~/Library/Audio/Plug-Ins/VST3` (create the folder if it is not there) |
 | `SoundEffects.component` | into `~/Library/Audio/Plug-Ins/Components` |
 
+`~` is your home folder: this `Library` is your own, which the Finder hides
+(**Go to Folder…** reaches it). The computer-wide `/Library/Audio/Plug-Ins/…`
+folders at the root of the disk work too, for every user, but need an
+administrator password.
+
 Then restart your DAW or rescan its plug-ins. In Ableton Live, SoundEffects is
 under **Plug-ins → SoundEffects**.
 The whole app runs inside it: canvas, mixer, effects, recording from the DAW's
 input. The canvas is saved with your set.
 
-If an older `SoundEffects.vst3` is in `/Library/Audio/Plug-Ins/VST3` (the
-computer-wide folder), replace or remove it, so the DAW does not find two. If the
-plug-ins came from a download and the DAW won't load them, clear the quarantine
-flag the same way:
+Keep one copy of each: if an older one is in the other `Library`, replace or
+remove it, so the DAW does not find two. If the plug-ins came from a download and
+the DAW won't load them, clear the quarantine flag where you put them. In your
+own `Library`:
 
 ```bash
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SoundEffects.vst3 ~/Library/Audio/Plug-Ins/Components/SoundEffects.component
+```
+
+In the computer-wide `/Library` (it asks for your password):
+
+```bash
+sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/SoundEffects.vst3 /Library/Audio/Plug-Ins/Components/SoundEffects.component
 ```
 
 ---

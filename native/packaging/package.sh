@@ -90,12 +90,14 @@ To install, in the Finder choose Go > Go to Folder... and copy:
   SoundEffects.vst3       into   ~/Library/Audio/Plug-Ins/VST3
   SoundEffects.component  into   ~/Library/Audio/Plug-Ins/Components
 
-(Create the VST3 folder if it is not there.) Then restart your DAW, or rescan its
-plug-ins. In Ableton Live, SoundEffects shows up under Plug-ins > SoundEffects.
+(Create the VST3 folder if it is not there.) "~" is your home folder: that Library
+is your own, hidden by the Finder. The computer-wide /Library/Audio/Plug-Ins/...
+folders at the root of the disk work too, for every user, with an administrator
+password. Then restart your DAW, or rescan its plug-ins. In Ableton Live,
+SoundEffects shows up under Plug-ins > SoundEffects.
 
-Upgrading: replace the old copies. If an older SoundEffects.vst3 sits in
-/Library/Audio/Plug-Ins/VST3 (the computer-wide folder), replace or remove it too,
-so the DAW does not find two.
+Upgrading: replace the old copies, and keep one copy of each: if an older one sits
+in the other Library, replace or remove it too, so the DAW does not find two.
 
 The plug-ins are signed ad-hoc, like the app. If your DAW or macOS refuses to load
 them the first time, see "Installing" in the README:
