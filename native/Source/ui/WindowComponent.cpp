@@ -1332,6 +1332,9 @@ void WindowComponent::caretToStart()
 {
     auto* d = doc();
     if (d == nullptr) return;
+    // With a selection the caret is its start, where the first click's Stop already
+    // put the play position: the selection stays (0.7.0).
+    if (d->selEnd > d->selSt) return;
     d->selSt = d->selEnd = 0;   // a caret at 0, in the tracks it was in
     commitSelection();
     updateSelectionFields (true);

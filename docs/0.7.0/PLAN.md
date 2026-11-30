@@ -62,9 +62,9 @@ The 0.6.1, 0.6.0, 0.5.0 and 0.4.0 indexes still hold for everything else.
 - [x] 0.1 Branch `v0.7.0-dev`, `specs_v0-7-0.md`, this plan with the decisions agreed
 
 ### 1. Misc fixes
-- [ ] 1.1 **Canvas colour**: lavender with nothing selected, theme shown
-- [ ] 1.2 **Caret saved** at 0 or at the selection's start, selection dropped; state tests (caret, selection, round trip, live document untouched)
-- [ ] 1.3 **Double-click Stop**: with a selection, keeps it
+- [x] 1.1 **Canvas colour**: lavender with nothing selected, theme shown
+- [x] 1.2 **Caret saved** at 0 or at the selection's start, selection dropped; state tests (caret, selection, round trip, live document untouched)
+- [x] 1.3 **Double-click Stop**: with a selection, keeps it
 
 ### 2. Multi-selection
 - [ ] 2.1 **Look** per `1536:10340`: non-members white (Windows, speaker buttons, strips), theme shown and hidden; compared with Figma
@@ -87,3 +87,4 @@ None open. Answered 2026-11-30 and moved into Decisions: marquee picks touched W
 One line per finished sub-step: date · sub-step · what was verified · commit.
 
 - 2026-11-30 · 0.1 · Read the Specs block `998:20646` ("To-do v.0.6.2") and the example `1536:10340` with `use_figma`; located the canvas colour, caret capture, double-click Stop, theme colour sites, the Color / Rename group gates and the canvas mouse handlers. `specs_v0-7-0.md` snapshot; this plan; four questions answered by the author (touched, white when hidden, selection dropped, 0.7.0). Branch `v0.7.0-dev`. · (this commit)
+- 2026-11-30 · 1.1–1.3 · `os8::canvasColourFor`: macos8-lavender with no Sound selected, theme shown or hidden (also a Window not yet painted). `captureWindowState` saves only a caret: the selection's start, else 0, tracks kept; the live document untouched — one capture for the canvas save, plug-in state, project files and Export Sound (.sefx; mixdown and stems don't read the selection). New `caretTests` (bare caret → 0, selection → its start, open document unchanged, canvas save); the round-trip test now expects a caret at 16. `caretToStart` returns early with a selection. Tests pass (fixtures 215, engine, state); standalone builds. Drive-tested in a test copy (own bundle id, scratch home): empty canvas lavender, and lavender again after deselecting a Sound; Waveform Generator Sound, selection 187.78–591.54 kept by double-click Stop; caret at 683 → 0; selection 251.16–591.54, quit, relaunch → caret at 251.16, no selection. Waiting for the author to try step 1. · (this commit)

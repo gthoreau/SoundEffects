@@ -124,8 +124,9 @@ void checkRestored (se::Engine& engine)
     check (! da->tracks[0].outRight && da->tracks[0].outLeft, "output channel routing");
     check (da->tracks[1].volume == 0x0180, "per-track volume");
 
-    check (da->selSt == 16 && da->selEnd == 96
-            && da->firstSelTrack == 2 && da->lastSelTrack == 2, "selection rectangle");
+    // 0.7.0: a selection is saved as a caret at its start, in the tracks it was in.
+    check (da->selSt == 16 && da->selEnd == 16
+            && da->firstSelTrack == 2 && da->lastSelTrack == 2, "selection saved as a caret at its start");
     check (da->loopSt == 32 && da->loopEnd == 160, "loop region");
     check (da->chunks.size() == 2 && da->chunks[0].name == "verse"
             && da->chunks[1].kind == se::Chunk::Kind::Clipping, "chunks");
@@ -266,9 +267,39 @@ static void exportTests()
     std::filesystem::remove_all (dir);
 }
 
+/** 0.7.0: only a caret is saved — at a selection's start, else at 0 — and the open
+    document keeps its own caret and selection. */
+static void caretTests()
+{
+    se::Engine engine;
+    engine.prepare (kRate, kBlock);
+    const uint64_t id = engine.addWindow (rampDocument ("caret", 2, 300));
+    auto* doc = engine.editDoc (id);
+
+    doc->selSt = doc->selEnd = 120;   // a bare caret mid-Sound
+    doc->firstSelTrack = 1; doc->lastSelTrack = 1;
+    engine.commitEdit (id);
+    se::WindowState w;
+    check (se::captureWindowState (engine, id, w) && w.selSt == 0 && w.selEnd == 0
+            && w.firstSelTrack == 1 && w.lastSelTrack == 1, "caret: a bare caret is saved at 0, in its tracks");
+    check (doc->selSt == 120 && doc->selEnd == 120, "caret: the open document keeps its caret");
+
+    doc->selSt = 40; doc->selEnd = 200;
+    doc->firstSelTrack = 1; doc->lastSelTrack = 2;
+    engine.commitEdit (id);
+    check (se::captureWindowState (engine, id, w) && w.selSt == 40 && w.selEnd == 40
+            && w.firstSelTrack == 1 && w.lastSelTrack == 2, "caret: a selection is saved as a caret at its start");
+    check (doc->selSt == 40 && doc->selEnd == 200, "caret: the open document keeps its selection");
+
+    const auto state = se::captureEngineState (engine);
+    check (state.windows.size() == 1 && state.windows[0].selSt == 40 && state.windows[0].selEnd == 40,
+           "caret: the canvas save goes through the same rule");
+}
+
 int main()
 {
     exportTests();
+    caretTests();
 
     // --- capture -> serialize -> parse -> apply, into a DIFFERENT engine ------
     std::vector<uint8_t> blob;

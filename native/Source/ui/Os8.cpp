@@ -155,10 +155,10 @@ juce::Colour themeColourFor (const se::Window* window)
 
 juce::Colour canvasColourFor (const se::Window* selected, bool themeShown)
 {
-    if (! themeShown) return colour::macos8Lavender;
-    // A Window the canvas has not painted yet has no theme: white, as with none.
-    if (selected == nullptr || selected->tint < 0 || selected->tint >= kNumThemes)
-        return colour::white;
+    // With no Sound selected the canvas is macos8-lavender, theme shown or hidden
+    // (0.7.0); a Window the canvas has not painted yet has no theme: as with none.
+    if (! themeShown || selected == nullptr || selected->tint < 0 || selected->tint >= kNumThemes)
+        return colour::macos8Lavender;
     return themeColour (selected->tint);
 }
 

@@ -153,8 +153,8 @@ bool colorThemeShown();
 juce::Colour themeColourFor (const se::Window* window);
 juce::Colour themeColourFor (const se::Window* window, bool themeShown);
 
-/** The canvas background: the selected Sound's theme colour (white with no Sound
-    selected) while Color Theme is shown, macos8-lavender while it is hidden. */
+/** The canvas background: the selected Sound's theme colour while Color Theme is
+    shown; macos8-lavender with no Sound selected or the theme hidden. */
 juce::Colour canvasColourFor (const se::Window* selected);
 juce::Colour canvasColourFor (const se::Window* selected, bool themeShown);
 

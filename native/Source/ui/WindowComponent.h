@@ -435,7 +435,8 @@ private:
     };
     FastForwardHold fastForwardHold { *this };
 
-    /** A double-click on Stop also puts the caret at 0 (the first click stops). */
+    /** A double-click on Stop also puts the caret at 0 (the first click stops); a
+        selection is kept, its start being the caret. */
     struct StopDoubleClick : juce::MouseListener
     {
         explicit StopDoubleClick (WindowComponent& o) : owner (o) {}

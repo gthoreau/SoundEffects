@@ -435,8 +435,10 @@ bool captureWindowState (Engine& engine, uint64_t id, WindowState& w)
     w.baseFreq = doc->baseFreq;
     w.tracks   = doc->tracks;
 
-    w.selSt         = doc->selSt;
-    w.selEnd        = doc->selEnd;
+    // Only a caret is saved (0.7.0): at the selection's start if there is one, else
+    // at 0, in the tracks it was in. The open document keeps its own.
+    w.selSt         = doc->selEnd > doc->selSt ? doc->selSt : 0;
+    w.selEnd        = w.selSt;
     w.firstSelTrack = doc->firstSelTrack;
     w.lastSelTrack  = doc->lastSelTrack;
     w.loopSt        = doc->loopSt;

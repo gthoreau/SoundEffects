@@ -888,8 +888,8 @@ void CanvasComponent::resized()
 
 void CanvasComponent::paint (juce::Graphics& g)
 {
-    // The workspace wears the selected Sound's colour (white with none), or
-    // macos8-lavender with the Color Theme hidden: os8::canvasColourFor.
+    // The workspace wears the selected Sound's colour, or macos8-lavender with
+    // none or with the Color Theme hidden: os8::canvasColourFor.
     g.fillAll (background);
 }
 
