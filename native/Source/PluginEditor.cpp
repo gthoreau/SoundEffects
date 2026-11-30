@@ -926,35 +926,61 @@ bool SoundEffectsAudioProcessorEditor::hasFocusedWindow() const
 
 void SoundEffectsAudioProcessorEditor::openFile()
 {
+    // Several files at once (0.7.0): each opens as its own Sound, in the order the
+    // panel gives them; the last one ends up selected.
     chooser = std::make_unique<juce::FileChooser> ("Open a sound", juce::File(),
                                                    formatManager.getWildcardForAllFormats());
-    const auto flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+    const auto flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                     | juce::FileBrowserComponent::canSelectMultipleItems;
 
-    chooser->launchAsync (flags, [this] (const juce::FileChooser& fc)
+    chooser->launchAsync (flags, [safe = juce::Component::SafePointer<SoundEffectsAudioProcessorEditor> (this)]
+                                 (const juce::FileChooser& fc)
     {
-        const auto file = fc.getResult();
-        if (file == juce::File()) return;
-
-        std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
-        if (reader == nullptr) return;
-
-        const int numCh = (int) reader->numChannels;
-        const int frames = (int) reader->lengthInSamples;
-        if (numCh <= 0 || frames <= 0) return;
-
-        juce::AudioBuffer<float> buf (numCh, frames);
-        reader->read (&buf, 0, frames, 0, true, true);
-
-        // Planar floats → one Track per channel.
-        std::vector<std::vector<float>> channels ((size_t) numCh);
-        for (int c = 0; c < numCh; ++c)
-            channels[(size_t) c].assign (buf.getReadPointer (c), buf.getReadPointer (c) + frames);
-
-        const int bps = reader->bitsPerSample >= 16 ? 16 : 8;
-        auto doc = se::makeDocumentFromFloat (channels, reader->sampleRate, bps,
-                                              file.getFileNameWithoutExtension().toStdString());
-        processorRef.engine().addWindow (std::move (doc));
+        if (safe == nullptr) return;
+        juce::StringArray unread;
+        bool full = false;
+        for (const auto& file : fc.getResults())
+        {
+            if (file == juce::File()) continue;
+            if (full) { unread.add (file.getFileName()); continue; }
+            switch (safe->openAudioFile (file))
+            {
+                case OpenResult::opened:     break;
+                case OpenResult::unreadable: unread.add (file.getFileName()); break;
+                case OpenResult::canvasFull: full = true; unread.add (file.getFileName()); break;
+            }
+        }
+        if (unread.isEmpty()) return;
+        os8alert::tell (*safe,
+                        unread.size() == 1 ? "Couldn't open " + unread[0]
+                                           : "Couldn't open " + juce::String (unread.size()) + " files",
+                        full ? juce::String ("The canvas has no room for them all.")
+                             : unread.size() == 1 ? juce::String ("It is not a sound this version can read.")
+                                                  : unread.joinIntoString (", "));
     });
+}
+
+SoundEffectsAudioProcessorEditor::OpenResult SoundEffectsAudioProcessorEditor::openAudioFile (const juce::File& file)
+{
+    std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
+    if (reader == nullptr) return OpenResult::unreadable;
+
+    const int numCh = (int) reader->numChannels;
+    const int frames = (int) reader->lengthInSamples;
+    if (numCh <= 0 || frames <= 0) return OpenResult::unreadable;
+
+    juce::AudioBuffer<float> buf (numCh, frames);
+    reader->read (&buf, 0, frames, 0, true, true);
+
+    // Planar floats → one Track per channel.
+    std::vector<std::vector<float>> channels ((size_t) numCh);
+    for (int c = 0; c < numCh; ++c)
+        channels[(size_t) c].assign (buf.getReadPointer (c), buf.getReadPointer (c) + frames);
+
+    const int bps = reader->bitsPerSample >= 16 ? 16 : 8;
+    auto doc = se::makeDocumentFromFloat (channels, reader->sampleRate, bps,
+                                          file.getFileNameWithoutExtension().toStdString());
+    return processorRef.engine().addWindow (std::move (doc)) != 0 ? OpenResult::opened : OpenResult::canvasFull;
 }
 
 void SoundEffectsAudioProcessorEditor::exportSound()

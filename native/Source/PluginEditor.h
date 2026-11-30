@@ -63,6 +63,9 @@ public:
     void newWindow();
     /** Import an audio file into a new sound Window. */
     void openFile();
+    /** One audio file as a new Sound (Open Sound). */
+    enum class OpenResult { opened, unreadable, canvasFull };
+    OpenResult openAudioFile (const juce::File&);
     void exportSound();
     /** Ask where to write the export Export Sound was answered with, and write it. */
     void chooseExportTarget (std::shared_ptr<se::WindowState>, filepopups::ExportFormat);   // File > Export Sound...
