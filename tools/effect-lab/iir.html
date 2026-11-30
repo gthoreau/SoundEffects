@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIR Filters Lab</title>
+<link rel="stylesheet" href="lab.css">
+<style>
+.coef { display: grid; grid-template-columns: 22px 1fr 78px; align-items: center; gap: 8px; margin: 6px 0; }
+.coef label { font-weight: 600; font-family: ui-monospace, Menlo, monospace; }
+.note { font-size: 11.5px; color: var(--muted); margin: 2px 0 0 30px; min-height: 1em; }
+.note.warn { color: var(--warn); }
+#resp { height: 250px; } #spec { height: 180px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="col">
+    <section>
+      <h2>Filter</h2>
+      <div class="seg" id="kind">
+        <button data-k="lp" class="on">Low Pass</button><button data-k="hp">High Pass</button><button data-k="sh">Shelving</button>
+      </div>
+      <div class="formula" id="formula"></div>
+      <div class="coef"><label for="aR">A</label><input id="aR" type="range" min="-2" max="2" step="0.001"><input id="aN" type="number" step="0.001"></div>
+      <div class="note" id="aNote"></div>
+      <div class="coef"><label for="bR">B</label><input id="bR" type="range" min="-1.2" max="1.2" step="0.001"><input id="bN" type="number" step="0.001"></div>
+      <div class="note" id="bNote"></div>
+      <div class="coef"><label for="fcN" title="cutoff">f<sub>c</sub></label><span class="hint" id="fcLabel">−3 dB point (Hz) — type to set B</span><input id="fcN" type="number" step="1" min="1"></div>
+    </section>
+
+    <section>
+      <h2>Mode</h2>
+      <label class="check"><input type="checkbox" id="m95"><span><b>1995 mode</b><small>As the app does it today: A, B truncated to one decimal, integer maths with per-term truncation, output clamped to the bit depth, no stability check.</small></span></label>
+      <label class="check"><input type="checkbox" id="autoGain" checked><span><b>Auto gain</b><small>Scale the filter so its loudest band sits at 0 dB (divides by the larger of the DC and Nyquist gains).</small></span></label>
+      <div class="hint">Overflow guard (always on outside 1995 mode): B is held inside ±0.999, and if the rendered result still peaks above full scale, the whole result is turned down to fit. Nothing is ever clipped.</div>
+    </section>
+
+    <section>
+      <h2>Recipes</h2>
+      <div class="presets" id="recipes"></div>
+    </section>
+    <section>
+      <h2>Presets</h2>
+      <div id="presets"></div>
+    </section>
+
+    <section>
+      <h2>Readout</h2>
+      <table class="read" id="readout"></table>
+    </section>
+  </div>
+
+  <div class="col">
+    <section>
+      <h2>Frequency response |H(f)|</h2>
+      <canvas id="resp"></canvas>
+      <div class="legend">
+        <span><i style="border-color:var(--filt)"></i>what you hear (incl. gains applied)</span>
+        <span><i style="border-color:var(--app);border-top-style:dashed"></i>the app today, same A/B (quantised, no gain)</span>
+        <span><i style="border-color:var(--muted);border-top-style:dotted"></i>cutoff</span>
+      </div>
+    </section>
+    <section>
+      <h2>Spectrum — before / after <span class="hint">(averaged over the file)</span></h2>
+      <canvas id="spec"></canvas>
+      <div class="legend"><span><i style="border-color:var(--orig)"></i>original</span><span><i style="border-color:var(--filt)"></i>filtered</span></div>
+    </section>
+    <section>
+      <h2>Waveforms <span class="hint">— same scale; click to seek; red ticks = clamped</span></h2>
+      <div class="wavehead" id="hO"><b>Original</b><span class="hint" id="pkO"></span></div>
+      <canvas id="wO" class="wave"></canvas>
+      <div class="wavehead" id="hF"><b>Filtered</b><span class="hint" id="pkF"></span></div>
+      <canvas id="wF" class="wave"></canvas>
+    </section>
+  </div>
+</main>
+<script src="fx-core.js"></script>
+<script src="lab.js"></script>
+<script>
+"use strict";
+const $ = Lab.$;
+const st = { kind: "lp", A: 0.3, B: 0.7, m95: false, autoGain: true };
+let info = {}, specO = null, specF = null;
+const B_MAX = 0.999;
+const NAMES = { lp: "Low Pass IIR", hp: "High Pass IIR", sh: "Shelving" };
+const fmt = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : "∞");
+const { dB, fmtDb, fmtHz } = Lab;
+const rate = () => (Lab.snd ? Lab.snd.rate : 44100);
+
+// ───────────── filter maths ─────────────
+// All three are first-order: H(z) = (b0 + b1 z⁻¹) / (1 + a1 z⁻¹).
+function tf(kind, A, B) {
+  if (kind === "lp") return { b0: A, b1: 0, a1: -B };   // y = A x + B y1
+  if (kind === "hp") return { b0: A, b1: 0, a1: B };    // y = A x − B y1
+  return { b0: 1, b1: A, a1: -B };                      // y = x + A x1 + B y1
+}
+function mag(t, w) {
+  const c = Math.cos(w);
+  const n = t.b0 * t.b0 + t.b1 * t.b1 + 2 * t.b0 * t.b1 * c, d = 1 + t.a1 * t.a1 + 2 * t.a1 * c;
+  return Math.sqrt(Math.max(n, 0) / Math.max(d, 1e-300));
+}
+const dcGain = (t) => (t.b0 + t.b1) / (1 + t.a1);
+const nyqGain = (t) => (t.b0 - t.b1) / (1 - t.a1);
+function effective() {
+  if (st.m95) return { A: Math.trunc(st.A * 10) / 10, B: Math.trunc(st.B * 10) / 10 };
+  return { A: st.A, B: Math.max(-B_MAX, Math.min(B_MAX, st.B)) };
+}
+/** A first-order |H| is monotonic in f, so its peak is at DC or Nyquist. */
+function autoGainFor(t) {
+  if (st.m95 || !st.autoGain) return 1;
+  const pk = Math.max(Math.abs(dcGain(t)), Math.abs(nyqGain(t)));
+  return pk > 1e-9 ? 1 / pk : 1;
+}
+/** −3 dB point below the loudest end (LP/HP), or the dB midpoint of the shelf. */
+function cutoff(t, fs) {
+  const g0 = Math.abs(dcGain(t)), gN = Math.abs(nyqGain(t));
+  if (!Number.isFinite(g0) || !Number.isFinite(gN)) return null;
+  const peak = Math.max(g0, gN), low = Math.min(g0, gN);
+  if (peak < 1e-9) return null;
+  let target, label;
+  if (st.kind === "sh") { if (Math.abs(dB(g0) - dB(gN)) < 0.5) return null; target = Math.sqrt(Math.max(g0, 1e-12) * Math.max(gN, 1e-12)); label = "shelf midpoint"; }
+  else { if (low > peak / Math.SQRT2) return null; target = peak / Math.SQRT2; label = "−3 dB"; }
+  const rising = gN > g0; let lo = 0, hi = Math.PI;
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if ((mag(t, mid) < target) === rising) lo = mid; else hi = mid; }
+  return { f: ((lo + hi) / 2) * fs / (2 * Math.PI), label };
+}
+/** The B > 0 that puts the −3 dB point at fc (LP), or its mirror (HP). */
+function bForCutoff(fc, fs) {
+  let c = Math.cos(2 * Math.PI * Math.min(fc, fs / 2 - 1) / fs);
+  if (st.kind === "hp") c = -c;
+  const k = 2 - c; return k - Math.sqrt(Math.max(k * k - 1, 0));
+}
+
+// ───────────── rendering ─────────────
+function render() {
+  const s = Lab.snd; if (!s) return;
+  const { A, B } = effective(), t = tf(st.kind, A, B);
+  info = { A, B, clipped: 0, autoGain: 1, norm: 1, blowup: false };
+  let out;
+  if (st.m95) {
+    // FX.iir1995 is the native kernel (checked against the repo's golden vectors).
+    out = s.ch.map((ch) => { const x = Lab.toInts(ch, s.bits); info.clipped += FX.iir1995(x, st.kind, st.A, st.B, s.bits); return Lab.fromInts(x, s.bits); });
+    info.blowup = Math.abs(Math.trunc(st.B * 10)) >= 10;
+  } else {
+    const g = autoGainFor(t), y0 = dcGain(t); info.autoGain = g;
+    let peak = 0;
+    const tmp = s.ch.map((x) => {
+      const y = new Float64Array(x.length);
+      let yp = y0 * x[0], xp = x[0];                 // seeded with the steady state: no start-up click
+      for (let n = 0; n < x.length; n++) {
+        const xn = x[n], v = st.kind === "lp" ? A * xn + B * yp : st.kind === "hp" ? A * xn - B * yp : xn + A * xp + B * yp;
+        y[n] = v; yp = v; xp = xn; const a = Math.abs(v * g); if (a > peak) peak = a;
+      }
+      return y;
+    });
+    const norm = peak > 0.999 ? 0.999 / peak : 1;    // safety net: turned down, never clipped
+    info.norm = norm;
+    out = tmp.map((y) => Float32Array.from(y, (v) => v * g * norm));
+  }
+  specF = Lab.spectrum(out);
+  Lab.setResult(out);
+  drawResponse(); drawSpectrum(); syncReadout();
+}
+
+// ───────────── plots ─────────────
+function drawResponse() {
+  const { g, w, h } = Lab.prep($("resp")), fs = rate();
+  const ax = Lab.freqAxis(g, w, h, fs, { lo: -48, hi: 36, step: 12 });
+  g.save(); g.beginPath(); g.rect(ax.padL, ax.top, w - ax.padL - ax.padR, ax.bot - ax.top); g.clip();
+  const curve = (t, gain, color, dash, width) => {
+    g.strokeStyle = color; g.setLineDash(dash); g.lineWidth = width; g.beginPath();
+    for (let x = ax.padL; x <= w - ax.padR; x++) { const v = dB(gain * mag(t, 2 * Math.PI * ax.f(x) / fs)); x === ax.padL ? g.moveTo(x, ax.y(v)) : g.lineTo(x, ax.y(v)); }
+    g.stroke(); g.setLineDash([]);
+  };
+  if (!st.m95) curve(tf(st.kind, Math.trunc(st.A * 10) / 10, Math.trunc(st.B * 10) / 10), 1, Lab.css("--app"), [5, 4], 1.5);
+  const { A, B } = effective(), t = tf(st.kind, A, B);
+  const stable = st.m95 ? Math.abs(B) < 1 : true;
+  curve(t, st.m95 ? 1 : autoGainFor(t) * (info.norm || 1), Lab.css("--filt"), [], 2.25);
+  const c = stable ? cutoff(t, fs) : null;
+  if (c) {
+    const x = ax.x(c.f); g.strokeStyle = Lab.css("--muted"); g.setLineDash([2, 3]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, ax.top); g.lineTo(x, ax.bot); g.stroke(); g.setLineDash([]);
+    g.fillStyle = Lab.css("--ink"); const right = x > w - 120; g.textAlign = right ? "right" : "left"; g.font = "11px -apple-system, sans-serif";
+    g.fillText(`${c.label} ${fmtHz(c.f)}`, x + (right ? -5 : 5), ax.top + 12);
+  }
+  if (!stable) { g.fillStyle = Lab.css("--bad"); g.textAlign = "center"; g.font = "600 13px -apple-system, sans-serif"; g.fillText("|B| ≥ 1: unstable — the output grows until it clamps", (ax.padL + w) / 2, (ax.top + ax.bot) / 2); }
+  g.restore();
+}
+function drawSpectrum() {
+  const { g, w, h } = Lab.prep($("spec")), fs = rate(), N = 4096;
+  const ax = Lab.freqAxis(g, w, h, fs, { lo: -100, hi: 0, step: 20 });
+  if (!specO) { g.fillStyle = Lab.css("--muted"); g.textAlign = "center"; g.fillText("Load a sound to see its spectrum", w / 2, h / 2); return; }
+  const line = (sp, color, width) => {
+    g.strokeStyle = color; g.lineWidth = width; g.beginPath();
+    for (let x = ax.padL; x <= w - ax.padR; x++) {
+      let k0 = Math.floor(ax.f(x - .5) / fs * N), k1 = Math.max(k0, Math.floor(ax.f(x + .5) / fs * N));
+      k0 = Math.max(1, Math.min(N / 2, k0)); k1 = Math.max(1, Math.min(N / 2, k1));
+      let m = -Infinity;
+      if (k1 === k0) { const kf = Math.max(1, Math.min(N / 2 - 1, ax.f(x) / fs * N)), i = Math.floor(kf); m = sp[i] + (sp[i + 1] - sp[i]) * (kf - i); }
+      else for (let k = k0; k <= k1; k++) m = Math.max(m, sp[k]);
+      x === ax.padL ? g.moveTo(x, ax.y(m)) : g.lineTo(x, ax.y(m));
+    }
+    g.stroke();
+  };
+  line(specO, Lab.css("--orig"), 1.25); if (specF) line(specF, Lab.css("--filt"), 1.5);
+}
+
+// ───────────── UI ─────────────
+const FORMULAS = { lp: "y(n) = A·x(n) + B·y(n−1)", hp: "y(n) = A·x(n) − B·y(n−1)", sh: "y(n) = x(n) + A·x(n−1) + B·y(n−1)" };
+function syncControls() {
+  for (const b of $("kind").children) b.classList.toggle("on", b.dataset.k === st.kind);
+  $("formula").textContent = FORMULAS[st.kind];
+  $("aR").value = st.A; $("bR").value = st.B;
+  if (document.activeElement !== $("aN")) $("aN").value = +st.A.toFixed(4);
+  if (document.activeElement !== $("bN")) $("bN").value = +st.B.toFixed(4);
+  $("m95").checked = st.m95; $("autoGain").checked = st.autoGain; $("autoGain").disabled = st.m95;
+  const { A, B } = effective(), an = $("aNote"), bn = $("bNote");
+  an.className = bn.className = "note";
+  an.textContent = st.m95 && A !== st.A ? `the app uses A = ${A.toFixed(1)}` : (!st.m95 && st.autoGain && st.kind !== "sh" ? "with Auto gain, A only sets the polarity: B alone shapes the sound" : "");
+  if (st.m95 && B !== st.B) bn.textContent = `the app uses B = ${B.toFixed(1)}`;
+  else if (!st.m95 && B !== st.B) { bn.textContent = `held at ${B.toFixed(3)} to stay stable`; bn.className = "note warn"; }
+  else bn.textContent = "";
+  const t = tf(st.kind, A, B), c = st.m95 && Math.abs(B) >= 1 ? null : cutoff(t, rate());
+  $("fcLabel").textContent = st.kind === "sh" ? "shelf midpoint (Hz)" : "−3 dB point (Hz) — type to set B";
+  $("fcN").disabled = st.kind === "sh";
+  if (document.activeElement !== $("fcN")) $("fcN").value = c ? Math.round(c.f) : "";
+}
+function syncReadout() {
+  const { A, B } = effective(), t = tf(st.kind, A, B), fs = rate(), s = Lab.snd;
+  const g = st.m95 ? 1 : autoGainFor(t), unstable = Math.abs(B) >= 1, rows = [];
+  rows.push(["Coefficients used", `A ${st.m95 ? A.toFixed(1) : fmt(A)} · B ${st.m95 ? B.toFixed(1) : fmt(B)}`]);
+  if (!unstable && Math.max(Math.abs(dcGain(t)), Math.abs(nyqGain(t))) < 1e-9) rows.push(["", `<span class="v-bad">A = 0: the filter outputs silence</span>`]);
+  rows.push(["Gain at DC", unstable ? "unstable" : fmtDb(dcGain(t) * g)]);
+  rows.push(["Gain at Nyquist", unstable ? "unstable" : fmtDb(nyqGain(t) * g)]);
+  const c = unstable ? null : cutoff(t, fs);
+  rows.push([c ? (st.kind === "sh" ? "Shelf midpoint" : "Cutoff (−3 dB)") : "Cutoff", c ? fmtHz(c.f) : "—"]);
+  if (st.m95) {
+    const total = s ? s.len * s.ch.length : 0;
+    rows.push(["Clamped samples", s ? `<span class="${info.clipped ? "v-bad" : "v-good"}">${(info.clipped || 0).toLocaleString()}${info.clipped ? ` (${(100 * info.clipped / total).toFixed(2)} %)` : ""}</span>` : "—"]);
+    if (info.blowup) rows.push(["", `<span class="v-bad">blows up (|B| ≥ 1)</span>`]);
+  } else {
+    rows.push(["Auto gain", st.autoGain ? `<span class="${Math.abs(dB(g)) > 0.05 ? "v-warn" : ""}">${fmtDb(g)}</span>` : "off"]);
+    rows.push(["Overflow turn-down", s ? (info.norm < 1 ? `<span class="v-warn">${fmtDb(info.norm)}</span>` : `<span class="v-good">none needed</span>`) : "—"]);
+    rows.push(["Clipped samples", `<span class="v-good">0</span>`]);
+  }
+  if (s && Lab.result) rows.push(["Peak original → filtered", `${fmtDb(Lab.peakOf(s.ch))} → ${fmtDb(Lab.peakOf(Lab.result))}`]);
+  Lab.readout($("readout"), rows);
+}
+function update() { syncControls(); drawResponse(); syncReadout(); Lab.schedule(render, 40); }
+const edited = () => { presetBox.clearSelection(); update(); };
+
+$("kind").onclick = (e) => { const k = e.target.dataset.k; if (k) { st.kind = k; edited(); } };
+$("aR").oninput = () => { st.A = +$("aR").value; edited(); };
+$("bR").oninput = () => { st.B = +$("bR").value; edited(); };
+$("aN").oninput = () => { const v = parseFloat($("aN").value); if (Number.isFinite(v)) { st.A = v; edited(); } };
+$("bN").oninput = () => { const v = parseFloat($("bN").value); if (Number.isFinite(v)) { st.B = v; edited(); } };
+$("fcN").onchange = () => { const v = parseFloat($("fcN").value); if (v > 0) { st.B = +bForCutoff(v, rate()).toFixed(5); edited(); } };
+$("m95").onchange = () => { st.m95 = $("m95").checked; update(); };
+$("autoGain").onchange = () => { st.autoGain = $("autoGain").checked; update(); };
+for (const el of ["aN", "bN", "fcN"]) $(el).onblur = () => syncControls();
+
+const RECIPES = [
+  ["Muffle", "LP · B 0.7, A 0.3 — ≈ 2.5 kHz", "lp", 0.3, 0.7],
+  ["Muffle more", "LP · B 0.9, A 0.1 — ≈ 740 Hz (app's limit)", "lp", 0.1, 0.9],
+  ["Muffle deep", "LP · B 0.95, A 0.05 — ≈ 360 Hz", "lp", 0.05, 0.95],
+  ["Muffle deepest", "LP · B 0.99, A 0.01 — ≈ 70 Hz", "lp", 0.01, 0.99],
+  ["Brighten", "HP · B 0.5, A 0.5", "hp", 0.5, 0.5],
+  ["Warm bass", "Shelving · A 0, B 0.5", "sh", 0, 0.5],
+  ["Flat shelf", "Shelving · A −0.5, B 0.5 (A = −B)", "sh", -0.5, 0.5],
+  ["App defaults", "LP · A 0.5, B 0.5", "lp", 0.5, 0.5],
+];
+for (const [name, sub, k, a, b] of RECIPES) {
+  const bt = document.createElement("button"); bt.className = "btn"; bt.innerHTML = `${name}<small>${sub}</small>`;
+  bt.onclick = () => { st.kind = k; st.A = a; st.B = b; edited(); };
+  $("recipes").appendChild(bt);
+}
+// A preset names the module ("Low Pass IIR", …) and carries the app's two settings.
+const presetBox = Lab.presets({
+  container: $("presets"), module: "IIR Filters",
+  factory: RECIPES.map(([name, , k, a, b]) => ({ name, settings: { filter: NAMES[k], a, b } })),
+  get: () => ({ filter: NAMES[st.kind], a: st.A, b: st.B }),
+  set: (s) => { st.kind = Object.keys(NAMES).find((k) => NAMES[k] === s.filter) || st.kind; st.A = +s.a; st.B = +s.b; update(); },
+});
+
+Lab.init({
+  id: "iir", title: "IIR Filters Lab",
+  onSound: (s) => { specO = Lab.spectrum(s.ch); render(); },
+  exportName: () => `${NAMES[st.kind]} A${st.A} B${st.B}${st.m95 ? " 1995" : ""}`,
+});
+addEventListener("resize", () => { drawResponse(); drawSpectrum(); });
+update(); drawSpectrum();
+</script>
+</body>
+</html>

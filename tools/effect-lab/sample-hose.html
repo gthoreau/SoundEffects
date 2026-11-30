@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample Hose Lab</title>
+<link rel="stylesheet" href="lab.css">
+<style>
+  .frow { grid-template-columns: 96px 1fr 66px 26px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="col">
+    <section>
+      <h2>Sample Hose <span class="hint">— the app's dialog, in ms</span></h2>
+      <div id="form"></div>
+      <div class="btnrow" id="stretch"><span class="hint" style="align-self:center">New Length =</span></div>
+    </section>
+    <section>
+      <h2>Simulator only <span class="hint">— not saved in presets</span></h2>
+      <div id="extra"></div>
+    </section>
+    <section>
+      <h2>Presets</h2>
+      <div id="presets"></div>
+    </section>
+  </div>
+  <div class="col">
+    <section>
+      <h2>Spray map <span class="hint">— one bar per copy, from where it starts to where it ends</span></h2>
+      <div class="frow wide" style="grid-template-columns:70px 1fr;max-width:460px"><label>Height</label>
+        <div class="seg" id="yaxis"><button data-y="rate" class="on">Rate</button><button data-y="pan">Pan</button><button data-y="gain">Gain</button><button data-y="src">Source position</button></div></div>
+      <canvas id="map" class="plot" style="height:220px;margin-top:6px"></canvas>
+      <div class="legend"><span>colour = pan (<b style="color:var(--c1)">left</b> → <b style="color:var(--c2)">right</b>) · opacity = gain</span></div>
+    </section>
+    <section>
+      <h2>Readout</h2>
+      <table class="read" id="readout"></table>
+    </section>
+    <section>
+      <h2>Spectrograms <span class="hint">— click to seek</span></h2>
+      <div class="wavehead" id="hO"><b>Original</b><span class="hint" id="pkO"></span></div>
+      <canvas id="sO" class="sgram" style="height:100px"></canvas>
+      <div class="wavehead" id="hF"><b>Result</b><span class="hint" id="pkF"></span></div>
+      <canvas id="sF" class="sgram" style="height:120px"></canvas>
+    </section>
+    <section>
+      <h2>Waveforms <span class="hint">— same time scale; red ticks = clamped</span></h2>
+      <canvas id="wO" class="wave" style="height:60px"></canvas>
+      <canvas id="wF" class="wave" style="height:90px;margin-top:6px"></canvas>
+    </section>
+  </div>
+</main>
+<script src="fx-core.js"></script>
+<script src="lab.js"></script>
+<script>
+"use strict";
+// The kernel is FX.hose (fx-core.js), a line-for-line port of SampleHose.cpp.
+const GROUPS = [
+  // key, title, hint, unit, slider range for values, variance range, in ms?
+  ["rate", "Rate (Pitch)", "sample pitch, % of actual", "%", [1, 1000, true], [0.1, 500], false],
+  ["gain", "Gain", "sample volume, % of actual", "%", [0, 300, false], [0.1, 300], false],
+  ["pan", "Pan", "0 left · 50 centre · 100 right", "", [0, 100, false], [0.1, 100], false],
+  ["bite", "Crop size", "a random slice of the source; 0 = the whole source", "ms", [0.1, 10000, true], [0.1, 5000], true],
+  ["period", "Interval", "time between copies", "ms", [0.5, 10000, true], [0.1, 5000], true],
+];
+const st = { units: 3, newLength: 5000, stereo: true };
+for (const [k] of GROUPS) {
+  const v = k === "pan" ? 50 : k === "bite" || k === "period" ? 1000 : 100;
+  Object.assign(st, { [k + ".on"]: true, [k + ".initialValue"]: v, [k + ".initialVariance"]: 0, [k + ".finalValue"]: v, [k + ".finalVariance"]: 0, [k + ".curvature"]: 100 });
+}
+const sim = { track: 0, seed: 1, protect: false };
+
+const FIELDS = [
+  { key: "newLength", label: "New Length", min: 10, max: 120000, log: true, step: 1, unit: "ms" },
+  { key: "stereo", type: "bool", label: "Stereo", hint: "two result tracks, routed by Pan" },
+];
+for (const [k, title, hint, unit, [lo, hi, log], [vlo, vhi]] of GROUPS) {
+  const gate = k + ".on", step = unit === "ms" ? 0.1 : 1, int = unit !== "ms";
+  FIELDS.push({ type: "head", label: title, hint, gateKey: gate });
+  FIELDS.push({ key: k + ".initialValue", label: "Initial", min: lo, max: hi, log, zero: log && k === "bite", step, unit, gate, int });
+  FIELDS.push({ key: k + ".finalValue", label: "Final", min: lo, max: hi, log, zero: log && k === "bite", step, unit, gate, int });
+  FIELDS.push({ key: k + ".initialVariance", label: "Variance ± in", min: vlo, max: vhi, log: true, zero: true, step, unit, gate, int });
+  FIELDS.push({ key: k + ".finalVariance", label: "Variance ± out", min: vlo, max: vhi, log: true, zero: true, step, unit, gate, int });
+  FIELDS.push({ key: k + ".curvature", label: "Curvature", min: 0, max: 200, unit: "%", gate, int: true });
+}
+const changed = () => { presetBox.clearSelection(); update(); };
+const ui = Lab.form(Lab.$("form"), FIELDS, st, changed);
+const extraUi = Lab.form(Lab.$("extra"), [
+  { key: "track", type: "choice", label: "Source track", options: [[0, "1"], [1, "2"]], hint: "the app hoses the first selected track" },
+  { key: "seed", label: "Random seed", min: 1, max: 1000, int: true },
+  { key: "protect", type: "bool", label: "Avoid clipping", hint: "scale down instead of clamping — preview only, the app clamps" },
+], sim, () => update());
+for (const k of [1, 2, 4, 8]) {
+  const b = document.createElement("button"); b.className = "btn"; b.textContent = `×${k}`;
+  b.onclick = () => { if (!Lab.snd) return; st.newLength = +((Lab.snd.len / Lab.snd.rate) * 1000 * k).toFixed(1); ui.sync(); changed(); };
+  Lab.$("stretch").append(b);
+}
+
+// Presets: a group not mentioned keeps the app's starting values.
+const base = { ...st };
+const grp = (k, iv, fv, ivar = 0, fvar = ivar, c = 100) => ({ [k + ".on"]: true, [k + ".initialValue"]: iv, [k + ".finalValue"]: fv, [k + ".initialVariance"]: ivar, [k + ".finalVariance"]: fvar, [k + ".curvature"]: c });
+const H = (name, ...parts) => ({ name, settings: Object.assign({ ...base }, ...parts) });
+const FACTORY = [
+  H("App 0.7 starting values"),
+  H("Rain", grp("rate", 100, 100, 30), grp("gain", 60, 60, 30), grp("pan", 50, 50, 50), grp("bite", 30, 30, 20), grp("period", 20, 20, 15)),
+  H("Rising swarm", grp("rate", 50, 200, 10), grp("gain", 40, 40, 10), grp("pan", 50, 50, 50), grp("bite", 200, 200, 50), grp("period", 50, 50, 30)),
+  H("Echo cascade", grp("rate", 100, 60), grp("gain", 100, 10), grp("pan", 0, 100), { "bite.on": false }, grp("period", 300, 300)),
+  H("Glitch", grp("rate", 100, 100, 80), grp("gain", 80, 80), grp("pan", 50, 50, 40), grp("bite", 15, 15, 10), grp("period", 15, 15)),
+  H("Slowing down", grp("rate", 100, 25, 0, 0, 60), grp("gain", 80, 80), grp("pan", 20, 80), grp("bite", 400, 400, 100), grp("period", 250, 250, 50)),
+  H("Thickening", grp("rate", 100, 100, 0, 3), grp("gain", 50, 50), grp("pan", 50, 50, 0, 50), { "bite.on": false }, grp("period", 400, 40, 0, 10, 150)),
+];
+const presetBox = Lab.presets({ container: Lab.$("presets"), module: "Sample Hose", factory: FACTORY,
+  get: () => ({ ...st }), set: (s) => { Object.assign(st, base, s); ui.sync(); update(); } });
+
+let res = null, yMode = "rate";
+Lab.$("yaxis").onclick = (e) => { const y = e.target.dataset.y; if (!y) return; yMode = y; for (const b of Lab.$("yaxis").children) b.classList.toggle("on", b.dataset.y === y); drawMap(); };
+
+function render() {
+  const s = Lab.snd; if (!s) return;
+  const bytes = { ...st, newLength: Lab.msToBytes(st.newLength, s.rate, s.bits) };
+  // Durations (Bite, Period and their Variances) are bytes in the app; the rest are plain numbers.
+  for (const k of ["bite", "period"]) for (const f of ["initialValue", "finalValue", "initialVariance", "finalVariance"]) bytes[`${k}.${f}`] = Lab.msToBytes(st[`${k}.${f}`], s.rate, s.bits);
+  const src = Lab.toInts(s.ch[Math.min(sim.track, s.ch.length - 1)], s.bits);
+  const r = FX.hose(src, bytes, s.bits, Math.max(1, Math.trunc(sim.seed)));
+  if (r.cancelled || !r.accs[0].length) { res = { ...r, cancelled: true }; Lab.setResult(null); syncReadout(); drawMap(); return; }
+  const fin = Lab.finishAcc(r.accs, s.bits, sim.protect);
+  res = { ...r, ...fin, outFrames: r.accs[0].length, srcFrames: src.length };
+  Lab.setResult(fin.out);
+  syncReadout(); drawMap();
+}
+function update() { syncReadout(); drawMap(); Lab.schedule(render); }
+
+function syncReadout() {
+  const s = Lab.snd, rows = [];
+  if (s) {
+    const srcS = s.len / s.rate, outS = Lab.msToBytes(st.newLength, s.rate, s.bits) / Lab.frameSizeFor(s.bits) / s.rate;
+    rows.push(["Source → result", `${srcS.toFixed(2)} s → ${outS.toFixed(2)} s, ${st.stereo ? "stereo (2 tracks)" : "mono"}`]);
+  }
+  if (res && !res.cancelled) {
+    const n = res.sprays.length, rates = res.sprays.map((p) => p.rate);
+    rows.push(["Copies", n.toLocaleString() + (n >= 50000 ? "+" : "")]);
+    if (n) {
+      const lens = res.sprays.map((p) => p.end - p.at), avg = lens.reduce((a, b) => a + b, 0) / n;
+      rows.push(["Pitch range", `${(Math.min(...rates) * 100).toFixed(0)} … ${(Math.max(...rates) * 100).toFixed(0)} %  (${semis(Math.min(...rates))} … ${semis(Math.max(...rates))})`]);
+      rows.push(["Copy length (avg)", Lab.fmtS(avg / s.rate)]);
+      const total = lens.reduce((a, b) => a + b, 0) / res.outFrames;
+      rows.push(["Copies playing at once (avg)", total.toFixed(1)]);
+      if (rates.some((r) => r <= 0)) rows.push(["", `<span class="v-warn">Rate ≤ 0 % holds a copy to the end of the result</span>`]);
+    }
+    if (sim.protect) rows.push(["Turned down", res.scale < 1 ? `<span class="v-warn">${Lab.fmtDb(res.scale)}</span> (the app would clamp)` : `<span class="v-good">not needed</span>`]);
+    else rows.push(["Clamped samples", res.clipped ? `<span class="v-bad">${res.clipped.toLocaleString()} (${(100 * res.clipped / res.total).toFixed(2)} %)</span>` : `<span class="v-good">0</span>`]);
+    if (res.peakOver > 1) rows.push(["Peak before clamp", `<span class="v-warn">${Lab.fmtDb(res.peakOver)} over full scale</span>`]);
+  } else if (res && res.cancelled) rows.push(["", `<span class="v-bad">the app would cancel: the source needs 2 samples and New Length at least 1</span>`]);
+  if (Lab.lastRenderMs && res) rows.push(["Render", `${Lab.lastRenderMs.toFixed(0)} ms`]);
+  Lab.readout(Lab.$("readout"), rows);
+}
+const semis = (r) => (r > 0 ? `${(12 * Math.log2(r) >= 0 ? "+" : "")}${(12 * Math.log2(r)).toFixed(1)} st` : "stopped");
+
+function mixColor(pan, alpha) {
+  const parse = (c) => { const m = c.match(/^#(..)(..)(..)$/); return m ? m.slice(1).map((h) => parseInt(h, 16)) : [128, 128, 128]; };
+  const a = parse(Lab.css("--c1")), b = parse(Lab.css("--c2")), t = st.stereo ? pan / 100 : 0.5;
+  return `rgba(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")},${alpha})`;
+}
+function drawMap(playSec) {
+  const { g, w, h } = Lab.prep(Lab.$("map")), s = Lab.snd;
+  const padL = 48, padR = 10, top = 8, bot = h - 16, W = w - padL - padR;
+  g.font = "10px -apple-system, sans-serif";
+  if (!s || !res || res.cancelled) { g.fillStyle = Lab.css("--muted"); g.textAlign = "center"; g.fillText(s ? "" : "Load a sound to see the copies", w / 2, h / 2); return; }
+  const rate = s.rate, dur = Lab.axisDur() || res.outFrames / rate, sp = res.sprays;
+  const X = (f) => padL + (f / rate) / dur * W;
+  // y scale per mode
+  let val, lo, hi, ticks, label, log = false;
+  if (yMode === "rate") { val = (p) => Math.max(0.01, p.rate); lo = Math.min(...sp.map(val)) / 1.15; hi = Math.max(...sp.map(val)) * 1.15; log = true; label = (v) => Math.round(v * 100) + " %"; }
+  else if (yMode === "pan") { val = (p) => p.pan; lo = -4; hi = 104; ticks = [0, 50, 100]; label = (v) => (v === 0 ? "L" : v === 100 ? "R" : "C"); }
+  else if (yMode === "gain") { val = (p) => p.gain * 100; lo = Math.min(0, ...sp.map(val)); hi = Math.max(1, ...sp.map(val)) * 1.1; label = (v) => Math.round(v) + " %"; }
+  else { val = (p) => p.biteStart / rate; lo = 0; hi = Math.max(1e-3, res.srcFrames / rate); label = (v) => v.toFixed(2) + " s"; }
+  if (!(hi > lo)) { hi = lo + 1; }
+  const Y = (v) => log ? bot - (Math.log(v / lo) / Math.log(hi / lo)) * (bot - top) : bot - ((v - lo) / (hi - lo)) * (bot - top);
+  if (!ticks) ticks = log ? [lo * 1.15, Math.sqrt(lo * hi), hi / 1.15] : [lo, (lo + hi) / 2, hi];
+  g.strokeStyle = Lab.css("--grid"); g.fillStyle = Lab.css("--muted"); g.textAlign = "right";
+  for (const t of ticks) { const yy = Math.round(Y(t)) + .5; g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - padR, yy); g.stroke(); g.fillText(label(t), padL - 4, yy + 3); }
+  g.textAlign = "left"; g.fillText("0 s", padL, h - 3); g.textAlign = "right"; g.fillText((res.outFrames / rate).toFixed(2) + " s", X(res.outFrames), h - 3);
+  const barH = Math.max(2, Math.min(6, (bot - top) / 40));
+  for (const p of sp) {
+    const a = Math.max(0.12, Math.min(1, Math.abs(p.gain))) * (sp.length > 400 ? 0.6 : 0.9);
+    g.fillStyle = mixColor(p.pan, a);
+    const x0 = X(p.at), x1 = Math.max(x0 + 1.5, X(p.end)), yy = Y(val(p));
+    g.fillRect(x0, yy - barH / 2, x1 - x0, barH);
+  }
+  if (playSec != null && Lab.listen === "f") { g.fillStyle = Lab.css("--play"); g.fillRect(padL + playSec / dur * W, top, 1.5, bot - top); }
+}
+
+Lab.init({
+  id: "hose", title: "Sample Hose Lab", sgramN: 2048,
+  onSound: () => render(),
+  onPlayhead: (p) => drawMap(p),
+  exportName: () => `Sample Hose ${st.newLength}ms`,
+});
+update();
+</script>
+</body>
+</html>

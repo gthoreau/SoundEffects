@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Granular Lab</title>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<main>
+  <div class="col">
+    <section>
+      <h2>Granular Synthesis <span class="hint">— the app's dialog, in ms</span></h2>
+      <div id="form"></div>
+      <div class="btnrow" id="stretch"><span class="hint" style="align-self:center">New Length =</span></div>
+    </section>
+    <section>
+      <h2>Simulator only <span class="hint">— not saved in presets</span></h2>
+      <div id="extra"></div>
+    </section>
+    <section>
+      <h2>Presets</h2>
+      <div id="presets"></div>
+    </section>
+    <section>
+      <h2>Readout</h2>
+      <table class="read" id="readout"></table>
+    </section>
+  </div>
+  <div class="col">
+    <section>
+      <h2>Grain map <span class="hint">— each grain: where it lands in the result (x) and where it reads the source (y)</span></h2>
+      <canvas id="map" class="plot" style="height:220px"></canvas>
+      <div class="legend">
+        <span><i style="border-color:var(--filt)"></i>grain (opacity ∝ overlap)</span>
+        <span><i style="border-color:var(--c2)"></i>grain length (ms, right scale)</span>
+        <span><i style="border-color:var(--c3)"></i>density (%, right scale)</span>
+        <span>inset: grain envelope at this Fade Level</span>
+      </div>
+    </section>
+    <section>
+      <h2>Spectrograms <span class="hint">— click to seek</span></h2>
+      <div class="wavehead" id="hO"><b>Original</b><span class="hint" id="pkO"></span></div>
+      <canvas id="sO" class="sgram" style="height:110px"></canvas>
+      <div class="wavehead" id="hF"><b>Result</b><span class="hint" id="pkF"></span></div>
+      <canvas id="sF" class="sgram" style="height:110px"></canvas>
+    </section>
+    <section>
+      <h2>Waveforms <span class="hint">— same time scale; red ticks = clamped</span></h2>
+      <canvas id="wO" class="wave" style="height:60px"></canvas>
+      <canvas id="wF" class="wave" style="height:70px;margin-top:6px"></canvas>
+    </section>
+  </div>
+</main>
+<script src="fx-core.js"></script>
+<script src="lab.js"></script>
+<script>
+"use strict";
+// The kernel is FX.granular (fx-core.js), a line-for-line port of Granular.cpp.
+const st = { units: 3, newLength: 5000, initialGrainLength: 50, finalGrainLength: 50, curvature: 100, variance: 50,
+             fadeLevel: 0, initialDensity: 50, finalDensity: 50, densityCurvature: 100 };
+const sim = { track: 0, seed: 1, protect: false };
+
+const FIELDS = [
+  { key: "newLength", label: "New Length", min: 10, max: 120000, log: true, step: 1, unit: "ms" },
+  { type: "head", label: "Grain Length" },
+  { key: "initialGrainLength", label: "Initial", min: 0.1, max: 2000, log: true, step: 0.1, unit: "ms" },
+  { key: "finalGrainLength", label: "Final", min: 0.1, max: 2000, log: true, step: 0.1, unit: "ms" },
+  { key: "curvature", label: "Curvature", min: 0, max: 200, unit: "%", int: true, hint: "100 linear, 0 jumps at once, 200 waits" },
+  { key: "variance", label: "Variance ±", min: 0.1, max: 1000, log: true, zero: true, step: 0.1, unit: "ms", hint: "random ± on each grain's length" },
+  { key: "fadeLevel", label: "Fade Level", min: 0, max: 100, unit: "%", int: true, hint: "0 = bell-shaped grains, 100 = rectangular" },
+  { type: "head", label: "Density", hint: "100 % back to back · higher overlaps · lower leaves gaps" },
+  { key: "initialDensity", label: "Initial", min: 1, max: 1000, log: true, unit: "%", int: true },
+  { key: "finalDensity", label: "Final", min: 1, max: 1000, log: true, unit: "%", int: true },
+  { key: "densityCurvature", label: "Curvature", min: 0, max: 200, unit: "%", int: true },
+];
+const changed = () => { presetBox.clearSelection(); update(); };
+const ui = Lab.form(Lab.$("form"), FIELDS, st, changed);
+const EXTRA = [
+  { key: "track", type: "choice", label: "Source track", options: [[0, "1"], [1, "2"]], hint: "the app granulates the first selected track" },
+  { key: "seed", label: "Random seed", min: 1, max: 1000, int: true, hint: "the app always starts rand() at 1" },
+  { key: "protect", type: "bool", label: "Avoid clipping", hint: "scale down instead of clamping — preview only, the app clamps" },
+];
+const extraUi = Lab.form(Lab.$("extra"), EXTRA, sim, () => update());
+
+for (const k of [0.5, 1, 2, 4, 8]) {
+  const b = document.createElement("button"); b.className = "btn"; b.textContent = `×${k}`; b.title = `${k} × the source's length`;
+  b.onclick = () => { if (!Lab.snd) return; st.newLength = +((Lab.snd.len / Lab.snd.rate) * 1000 * k).toFixed(1); ui.sync(); changed(); };
+  Lab.$("stretch").append(b);
+}
+
+const G = (name, o) => ({ name, settings: { ...st, ...o } });
+const FACTORY = [
+  G("App 0.7 starting values", { newLength: 5000, initialGrainLength: 50, finalGrainLength: 50, curvature: 100, variance: 50, fadeLevel: 0, initialDensity: 50, finalDensity: 50, densityCurvature: 100 }),
+  G("Smooth stretch", { initialGrainLength: 80, finalGrainLength: 80, variance: 0, fadeLevel: 0, initialDensity: 200, finalDensity: 200 }),
+  G("Stutter", { initialGrainLength: 30, finalGrainLength: 30, variance: 0, fadeLevel: 100, initialDensity: 50, finalDensity: 50 }),
+  G("Cloud", { initialGrainLength: 120, finalGrainLength: 120, variance: 80, fadeLevel: 0, initialDensity: 400, finalDensity: 400 }),
+  G("Grain sweep (5 → 200 ms)", { initialGrainLength: 5, finalGrainLength: 200, curvature: 200, variance: 0, fadeLevel: 0, initialDensity: 100, finalDensity: 300, densityCurvature: 100 }),
+  G("Dust", { initialGrainLength: 3, finalGrainLength: 10, variance: 2, fadeLevel: 0, initialDensity: 25, finalDensity: 25 }),
+  G("Thinning out", { initialGrainLength: 60, finalGrainLength: 60, variance: 20, fadeLevel: 30, initialDensity: 300, finalDensity: 10, densityCurvature: 50 }),
+];
+const presetBox = Lab.presets({ container: Lab.$("presets"), module: "Granular Synthesis", factory: FACTORY,
+  get: () => ({ ...st }), set: (s) => { Object.assign(st, s); ui.sync(); update(); } });
+
+let res = null;
+function render() {
+  const s = Lab.snd; if (!s) return;
+  const bytes = { ...st };
+  for (const k of ["newLength", "initialGrainLength", "finalGrainLength", "variance"]) bytes[k] = Lab.msToBytes(st[k], s.rate, s.bits);
+  const src = Lab.toInts(s.ch[Math.min(sim.track, s.ch.length - 1)], s.bits);
+  const g = FX.granular(src, bytes, s.bits, Math.max(1, Math.trunc(sim.seed)));
+  if (!g.acc.length) { res = null; Lab.setResult(null); syncReadout(); drawMap(); return; }
+  const fin = Lab.finishAcc([g.acc], s.bits, sim.protect);
+  res = { ...g, ...fin, outFrames: g.acc.length };
+  Lab.setResult(fin.out);
+  syncReadout(); drawMap();
+}
+function update() { syncReadout(); drawMap(); Lab.schedule(render); }
+
+function syncReadout() {
+  const s = Lab.snd, rows = [];
+  if (s) {
+    const srcS = s.len / s.rate, outS = Lab.msToBytes(st.newLength, s.rate, s.bits) / Lab.frameSizeFor(s.bits) / s.rate;
+    rows.push(["Source → result", `${srcS.toFixed(2)} s → ${outS.toFixed(2)} s (×${(outS / srcS).toFixed(2)})`]);
+  }
+  rows.push(["Grain length", `${Lab.fmtS(st.initialGrainLength / 1000)} → ${Lab.fmtS(st.finalGrainLength / 1000)}${st.variance > 0 ? ` ± ${Lab.fmtS(st.variance / 1000)}` : ""}`]);
+  const hop = (len, d) => len * 100 / Math.max(1, d);
+  rows.push(["Grain spacing", `${Lab.fmtS(hop(st.initialGrainLength, st.initialDensity) / 1000)} → ${Lab.fmtS(hop(st.finalGrainLength, st.finalDensity) / 1000)}`]);
+  rows.push(["Grains overlapping", `${(st.initialDensity / 100).toFixed(2)} → ${(st.finalDensity / 100).toFixed(2)}`]);
+  if (res) {
+    rows.push(["Grains", res.grains.length.toLocaleString() + (res.grains.length >= 50000 ? "+" : "")]);
+    if (sim.protect) rows.push(["Turned down", res.scale < 1 ? `<span class="v-warn">${Lab.fmtDb(res.scale)}</span> (the app would clamp)` : `<span class="v-good">not needed</span>`]);
+    else rows.push(["Clamped samples", res.clipped ? `<span class="v-bad">${res.clipped.toLocaleString()} (${(100 * res.clipped / res.total).toFixed(2)} %)</span>` : `<span class="v-good">0</span>`]);
+    if (res.peakOver > 1) rows.push(["Peak before clamp", `<span class="v-warn">${Lab.fmtDb(res.peakOver)} over full scale</span>`]);
+  } else if (s) rows.push(["", `<span class="v-bad">nothing to render (New Length is 0)</span>`]);
+  if (Lab.lastRenderMs && res) rows.push(["Render", `${Lab.lastRenderMs.toFixed(0)} ms`]);
+  Lab.readout(Lab.$("readout"), rows);
+}
+
+function drawMap(playSec) {
+  const { g, w, h } = Lab.prep(Lab.$("map")), s = Lab.snd;
+  const padL = 40, padR = 44, top = 8, bot = h - 16, W = w - padL - padR;
+  g.font = "10px -apple-system, sans-serif";
+  // grain envelope inset (top-left), always visible
+  const ix = padL + 8, iy = top + 6, iw = 90, ih = 44;
+  const drawInset = () => {
+    g.fillStyle = Lab.css("--panel"); g.strokeStyle = Lab.css("--line"); g.fillRect(ix, iy, iw, ih); g.strokeRect(ix + .5, iy + .5, iw, ih);
+    g.strokeStyle = Lab.css("--c2"); g.lineWidth = 1.5; g.beginPath();
+    for (let i = 0; i <= iw - 8; i++) { const e = FX.grainEnvelope(i, iw - 8, st.fadeLevel / 100); const yy = iy + ih - 4 - e * (ih - 10); i ? g.lineTo(ix + 4 + i, yy) : g.moveTo(ix + 4 + i, yy); }
+    g.stroke(); g.lineWidth = 1;
+    g.fillStyle = Lab.css("--muted"); g.textAlign = "right"; g.fillText(`fade ${st.fadeLevel} %`, ix + iw - 4, iy + 11);
+  };
+  if (!s || !res) { drawInset(); g.fillStyle = Lab.css("--muted"); g.textAlign = "center"; g.fillText(s ? "" : "Load a sound to see the grains", w / 2, h / 2); return; }
+  const rate = s.rate, outF = res.outFrames, srcF = s.len;
+  const dur = Lab.axisDur() || outF / rate;
+  const X = (frame) => padL + (frame / rate) / dur * W, Y = (srcFrame) => bot - srcFrame / srcF * (bot - top);
+  // axes
+  g.strokeStyle = Lab.css("--grid"); g.fillStyle = Lab.css("--muted"); g.textAlign = "right";
+  for (const f of [0, 0.5, 1]) { const yy = Math.round(Y(f * srcF)) + .5; g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - padR, yy); g.stroke(); g.fillText((f * srcF / rate).toFixed(2) + " s", padL - 4, yy + 3); }
+  g.textAlign = "left"; g.fillText("0 s", padL, h - 3); g.textAlign = "right"; g.fillText((outF / rate).toFixed(2) + " s", X(outF), h - 3);
+  // grains
+  g.strokeStyle = Lab.css("--filt"); g.lineWidth = 2;
+  const n = res.grains.length, alpha = Math.max(0.06, Math.min(0.9, 6 / Math.sqrt(Math.max(1, n))));
+  g.globalAlpha = alpha; g.beginPath();
+  for (const gr of res.grains) { const len = Math.min(gr.frames, outF - gr.at, srcF - gr.src); g.moveTo(X(gr.at), Y(gr.src)); g.lineTo(X(gr.at + Math.max(1, len)), Y(gr.src + Math.max(1, len))); }
+  g.stroke(); g.globalAlpha = 1; g.lineWidth = 1;
+  // curves: grain length (ms) and density (%), right scale shared 0..max
+  const lenMax = Math.max(st.initialGrainLength, st.finalGrainLength) + st.variance, denMax = Math.max(st.initialDensity, st.finalDensity);
+  const curve = (color, vi, vf, c, max) => {
+    g.strokeStyle = color; g.lineWidth = 1.75; g.beginPath();
+    for (let px = 0; px <= W; px += 2) { const fr = Math.min(outF, (px / W) * dur * rate); const v = FX.tween(fr, outF, vi, vf, c); const yy = bot - v / max * (bot - top) * 0.95; px ? g.lineTo(padL + px, yy) : g.moveTo(padL, yy); }
+    g.stroke(); g.lineWidth = 1;
+  };
+  curve(Lab.css("--c2"), st.initialGrainLength, st.finalGrainLength, st.curvature, lenMax || 1);
+  curve(Lab.css("--c3"), st.initialDensity, st.finalDensity, st.densityCurvature, denMax || 1);
+  g.textAlign = "left"; g.fillStyle = Lab.css("--c2"); g.fillText(`${+lenMax.toFixed(1)} ms`, w - padR + 4, top + 10);
+  g.fillStyle = Lab.css("--c3"); g.fillText(`${denMax} %`, w - padR + 4, top + 22);
+  drawInset();
+  if (playSec != null && Lab.listen === "f") { g.fillStyle = Lab.css("--play"); g.fillRect(padL + playSec / dur * W, top, 1.5, bot - top); }
+}
+
+Lab.init({
+  id: "granular", title: "Granular Lab", sgramN: 1024,
+  onSound: (s) => { EXTRA[0].options.length; extraUi.sync(); render(); },
+  onPlayhead: (p) => drawMap(p),
+  exportName: () => `Granular ${st.initialGrainLength}-${st.finalGrainLength}ms d${st.initialDensity}-${st.finalDensity}`,
+});
+update();
+</script>
+</body>
+</html>

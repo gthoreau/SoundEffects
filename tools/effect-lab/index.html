@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effect Lab</title>
+<link rel="stylesheet" href="lab.css">
+<style>
+.home { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
+.home > p { color: var(--muted); max-width: 720px; margin: 0 0 18px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+a.card { display: block; text-decoration: none; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+a.card:hover { border-color: var(--accent); }
+a.card h3 { margin: 0 0 2px; font-size: 16px; color: var(--accent); }
+a.card .by { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+a.card p { margin: 0 0 8px; }
+a.card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+a.card svg { display: block; width: 100%; height: 54px; margin: 4px 0 10px; }
+.notes { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.notes section p, .notes section li { font-size: 12.5px; }
+.notes section ul { padding-left: 18px; margin: 4px 0; }
+code { font: 12px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<div class="home">
+  <p>Each lab runs the app's own algorithm on a sound you drop in, so you can hear and see an effect before you commit a setting to SoundEffects — and save the settings you like as presets. Durations are in milliseconds, like the dialogs.</p>
+  <div class="cards">
+    <a class="card" href="flanger.html">
+      <h3>Flanger</h3><div class="by">Alberto Ricci · Echoes &amp; Reverbs</div>
+      <svg viewBox="0 0 300 54" preserveAspectRatio="none"><path d="M0 27 C 25 5, 50 5, 75 27 S 125 49, 150 27 S 200 5, 225 27 S 275 49, 300 27" fill="none" stroke="var(--filt)" stroke-width="2.5"/></svg>
+      <p>A delayed copy mixed with the original, the delay swept by an LFO — a moving comb of notches.</p>
+      <ul><li>the read delay over time, after the truncation and the envelope follower</li><li>spectrograms where the notches sweep</li><li>the 9 factory presets of 1995, recovered from the original</li></ul>
+    </a>
+    <a class="card" href="sample-hose.html">
+      <h3>Sample Hose</h3><div class="by">Michael Norris · Mike's Modules</div>
+      <svg viewBox="0 0 300 54" preserveAspectRatio="none"><g fill="var(--c1)" opacity=".75"><rect x="4" y="38" width="70" height="5"/><rect x="40" y="30" width="60" height="5"/><rect x="88" y="24" width="50" height="5"/></g><g fill="var(--c2)" opacity=".75"><rect x="130" y="18" width="45" height="5"/><rect x="170" y="12" width="40" height="5"/><rect x="205" y="8" width="35" height="5"/><rect x="236" y="4" width="30" height="5"/></g></svg>
+      <p>Sprays copies (or random slices) of the sound across a new one, each with its own pitch, gain, pan and timing.</p>
+      <ul><li>the spray map: every copy as a bar, by pitch, pan, gain or source position</li><li>all 27 fields, ramps, variances and curvature</li><li>stereo output and clamping, as the app does it</li></ul>
+    </a>
+    <a class="card" href="granular.html">
+      <h3>Granular Synthesis</h3><div class="by">Michael Norris · Mike's Modules</div>
+      <svg viewBox="0 0 300 54" preserveAspectRatio="none"><g stroke="var(--filt)" stroke-width="3" opacity=".7"><line x1="5" y1="50" x2="35" y2="44"/><line x1="25" y1="46" x2="55" y2="40"/><line x1="50" y1="42" x2="80" y2="36"/><line x1="80" y1="38" x2="110" y2="32"/><line x1="105" y1="33" x2="135" y2="27"/><line x1="135" y1="28" x2="165" y2="22"/><line x1="160" y1="24" x2="190" y2="18"/><line x1="190" y1="19" x2="220" y2="13"/><line x1="215" y1="15" x2="245" y2="9"/><line x1="245" y1="10" x2="275" y2="4"/></g></svg>
+      <p>Cuts the sound into enveloped grains and lays them out over a new length — stretching, thinning or clouding it.</p>
+      <ul><li>the grain map: where each grain lands and what it reads</li><li>the grain envelope at your Fade Level</li><li>grain length and density ramps</li></ul>
+    </a>
+    <a class="card" href="iir.html">
+      <h3>IIR Filters</h3><div class="by">Alberto Ricci · FIR/IIR Filters</div>
+      <svg viewBox="0 0 300 54" preserveAspectRatio="none"><path d="M0 12 L 120 12 C 170 12, 190 30, 300 46" fill="none" stroke="var(--filt)" stroke-width="2.5"/><path d="M0 18 L 120 18 C 170 18, 190 36, 300 50" fill="none" stroke="var(--app)" stroke-width="1.5" stroke-dasharray="5 4"/></svg>
+      <p>Low Pass, High Pass and Shelving — with continuous coefficients and an overflow guard, next to the app's 1995 behaviour.</p>
+      <ul><li>the frequency response and its cutoff</li><li>before / after spectrum</li><li>a "1995 mode" that is exactly the app today</li></ul>
+    </a>
+  </div>
+
+  <div class="notes">
+    <section>
+      <h2>Faithful to the app</h2>
+      <p>The DSP lives in <code>fx-core.js</code>, a line-for-line port of <code>native/Source/effects</code>: integer samples at the file's bit depth, the same truncations, the same <code>rand()</code> starting at 1, the same clamping. It reproduces the repo's golden vectors exactly:</p>
+      <p><code>node tools/effect-lab/test-fixtures.mjs</code></p>
+      <p>Ms are converted to bytes at the loaded file's rate, as the dialogs do. Anything marked <i>simulator only</i> (source track, seed, avoid clipping) is not part of a preset.</p>
+    </section>
+    <section>
+      <h2>Presets</h2>
+      <ul>
+        <li><b>Save as…</b> keeps the current settings in this browser.</li>
+        <li><b>Copy JSON</b> gives one preset with the app's own setting keys — ready to become a factory preset.</li>
+        <li><b>Export mine…</b> / <b>Import…</b> move a whole set between browsers or into the repo.</li>
+      </ul>
+      <p class="hint">Browser storage is per browser and per folder: export what you want to keep.</p>
+    </section>
+    <section>
+      <h2>Listening</h2>
+      <ul>
+        <li>Drop a WAV or AIFF (mono or stereo, any rate, 8–32-bit) on any lab.</li>
+        <li><kbd>Space</kbd> play/stop · <kbd>S</kbd> switch original/result while playing · <kbd>L</kbd> loop.</li>
+        <li>Click a waveform or spectrogram to jump there. <b>Save result WAV</b> writes what you hear.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+<script src="fx-core.js"></script>
+<script src="lab.js"></script>
+<script>Lab.init({ id: "home", title: "Effect Lab" });</script>
+</body>
+</html>

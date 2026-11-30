@@ -1,0 +1,100 @@
+/* Effect Lab — shared look for the SoundEffects effect simulators. */
+:root {
+  --bg: #e9e9e9; --panel: #f7f7f7; --ink: #1b1b1b; --muted: #666; --line: #c4c4c4;
+  --grid: #dcdcdc; --accent: #2a62c9; --orig: #8a8a8a; --filt: #2a62c9; --app: #c2410c;
+  --warn: #b45309; --bad: #b91c1c; --good: #15803d; --play: #e11d48;
+  --c1: #2a62c9; --c2: #c2410c; --c3: #15803d; --c4: #7c3aed; --c5: #b45309;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18191b; --panel: #222327; --ink: #e8e8e8; --muted: #9a9a9a; --line: #3a3b40;
+    --grid: #2e2f34; --accent: #6b9bff; --orig: #8d8d8d; --filt: #6b9bff; --app: #fb923c;
+    --warn: #f59e0b; --bad: #f87171; --good: #4ade80; --play: #fb7185;
+    --c1: #6b9bff; --c2: #fb923c; --c3: #4ade80; --c4: #c4a1ff; --c5: #fbbf24;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+a { color: var(--accent); }
+
+/* header + nav */
+header { display: flex; align-items: center; gap: 14px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+header h1 { font-size: 15px; margin: 0; white-space: nowrap; }
+nav.lab { display: flex; gap: 2px; flex-wrap: wrap; }
+nav.lab a { text-decoration: none; color: var(--muted); padding: 4px 9px; border-radius: 5px; font-size: 12.5px; }
+nav.lab a:hover { color: var(--ink); background: var(--bg); }
+nav.lab a.on { color: #fff; background: var(--accent); }
+#drop { flex: 1; min-width: 260px; border: 1.5px dashed var(--line); border-radius: 6px; padding: 7px 12px; color: var(--muted); cursor: pointer; }
+#drop.over { border-color: var(--accent); color: var(--accent); }
+#drop b { color: var(--ink); }
+
+/* layout */
+main { display: grid; grid-template-columns: 340px 1fr; gap: 12px; padding: 12px 16px; }
+@media (max-width: 880px) { main { grid-template-columns: 1fr; } }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+section h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+section h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hint { color: var(--muted); font-size: 11.5px; }
+.formula { font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin: 8px 0 4px; color: var(--muted); }
+
+/* segmented control */
+.seg { display: flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--ink); padding: 5px 4px; font: inherit; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: #fff; }
+
+/* form rows (Lab.form) */
+.frow { display: grid; grid-template-columns: 112px 1fr 70px 26px; align-items: center; gap: 6px; margin: 4px 0; }
+.frow > label { font-size: 12.5px; }
+.frow .unit { color: var(--muted); font-size: 11.5px; }
+.frow.wide { grid-template-columns: 112px 1fr; }
+.frow.off { opacity: .4; }
+.fhead { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-weight: 600; font-size: 12.5px; border-top: 1px solid var(--line); padding-top: 8px; }
+.fhead:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.fhead .hint { font-weight: 400; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+input[type=number], input[type=text], select { width: 100%; font: 12px ui-monospace, Menlo, monospace; padding: 3px 4px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; }
+select { font-family: inherit; }
+.check { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; cursor: pointer; }
+.check input { margin-top: 2px; }
+.check small { display: block; color: var(--muted); }
+
+/* buttons */
+button.btn { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); cursor: pointer; text-align: left; }
+button.btn:hover { border-color: var(--accent); }
+button.btn small { display: block; color: var(--muted); font-size: 11px; }
+.btnrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.btnrow .btn { text-align: center; }
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+[disabled] { opacity: .45; cursor: default !important; }
+
+/* readout */
+table.read { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.read td { padding: 2px 0; vertical-align: top; }
+table.read td:last-child { text-align: right; font-family: ui-monospace, Menlo, monospace; }
+.v-warn { color: var(--warn); } .v-bad { color: var(--bad); font-weight: 600; } .v-good { color: var(--good); }
+
+/* plots */
+canvas { display: block; width: 100%; }
+canvas.wave { height: 90px; cursor: pointer; border-radius: 4px; }
+canvas.sgram { height: 150px; cursor: pointer; border-radius: 4px; }
+canvas.plot { height: 200px; }
+.wavehead { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 2px; font-size: 12px; gap: 8px; }
+.wavehead.active b { color: var(--accent); }
+.legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; margin-top: 4px; }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
+
+/* transport */
+#transport { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line); flex-wrap: wrap; z-index: 2; }
+#transport .seg { min-width: 220px; }
+#transport .seg button { padding: 7px 10px; font-weight: 600; }
+#play { min-width: 80px; font-weight: 600; text-align: center; }
+#pos { font-family: ui-monospace, Menlo, monospace; color: var(--muted); min-width: 110px; }
+#status { color: var(--warn); font-size: 12px; }
+kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+
+/* preset box */
+.pbox select { margin-bottom: 4px; }
+.pjson { width: 100%; height: 90px; font: 11px ui-monospace, Menlo, monospace; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; margin-top: 6px; display: none; }

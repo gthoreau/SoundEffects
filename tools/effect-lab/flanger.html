@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flanger Lab</title>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<main>
+  <div class="col">
+    <section>
+      <h2>Flanger <span class="hint">— the app's dialog, in ms</span></h2>
+      <div id="form"></div>
+    </section>
+    <section>
+      <h2>Presets</h2>
+      <div id="presets"></div>
+    </section>
+    <section>
+      <h2>Readout <span class="hint">— at this file's rate</span></h2>
+      <table class="read" id="readout"></table>
+    </section>
+  </div>
+  <div class="col">
+    <section>
+      <h2>Delay over time <span class="hint">— the read offset actually used, channel 1</span></h2>
+      <canvas id="tl" class="plot" style="height:170px"></canvas>
+      <div class="legend">
+        <span><i style="border-color:var(--filt)"></i>delay (after truncation and the envelope follower)</span>
+        <span><i style="border-color:var(--muted);border-top-style:dotted"></i>Delay ± Width</span>
+        <span id="dirnote"></span>
+      </div>
+    </section>
+    <section>
+      <h2>Spectrograms <span class="hint">— the comb's notches sweep as the delay moves; click to seek</span></h2>
+      <div class="wavehead" id="hO"><b>Original</b><span class="hint" id="pkO"></span></div>
+      <canvas id="sO" class="sgram"></canvas>
+      <div class="wavehead" id="hF"><b>Result</b><span class="hint" id="pkF"></span></div>
+      <canvas id="sF" class="sgram"></canvas>
+    </section>
+    <section>
+      <h2>Waveforms</h2>
+      <canvas id="wO" class="wave" style="height:60px"></canvas>
+      <canvas id="wF" class="wave" style="height:60px;margin-top:6px"></canvas>
+    </section>
+  </div>
+</main>
+<script src="fx-core.js"></script>
+<script src="lab.js"></script>
+<script>
+"use strict";
+// The kernel is FX.flangerTrack (fx-core.js), a line-for-line port of Flanger.cpp.
+const SIN = 1, LONGER = 1;
+const st = { flangePercent: 50, feedback: false, delay: 11.01, delayUnits: 3, width: 2.02, period: 1000,
+             modulation: SIN, envelopeFollower: false, depth: 2, depthUnits: 3, louderMeans: LONGER };
+
+const FIELDS = [
+  { key: "flangePercent", label: "Flange percentage", min: 0, max: 100, unit: "%", int: true, hint: "wet share; the dry gets 100 − this" },
+  { key: "feedback", type: "bool", label: "Feedback", hint: "flips the sweep direction: the wet read then hits already-flanged output" },
+  { key: "delay", label: "Delay", min: 0.1, max: 100, log: true, step: 0.01, unit: "ms" },
+  { key: "width", label: "Width", min: 0.1, max: 50, log: true, step: 0.01, unit: "ms" },
+  { key: "period", label: "Period", min: 20, max: 20000, log: true, step: 1, unit: "ms" },
+  { key: "modulation", type: "choice", label: "Modulation", options: [[1, "Sinusoidal"], [2, "Triangular"], [3, "Sawtooth"]] },
+  { key: "envelopeFollower", type: "bool", label: "Envelope Follower" },
+  { key: "depth", label: "Depth", min: 0.1, max: 50, log: true, step: 0.01, unit: "ms", gate: "envelopeFollower" },
+  { key: "louderMeans", type: "choice", label: "Louder means", options: [[1, "Longer"], [2, "Shorter"]], gate: "envelopeFollower" },
+];
+const ui = Lab.form(Lab.$("form"), FIELDS, st, () => { presetBox.clearSelection(); update(); });
+
+// The 9 factory presets of 1995 (Setp resources, disassembly/Flanger.md), in ms at 22 254.5 Hz.
+const P = (name, pct, delay, width, period, env, depth) => ({ name, settings: { flangePercent: pct, feedback: false, delay, delayUnits: 3, width, period,
+  modulation: SIN, envelopeFollower: env, depth: depth ?? 2, depthUnits: 3, louderMeans: LONGER } });
+const FACTORY = [
+  P("Plain Flange – Fast", 50, 6.02, 3.01, 800, false),
+  P("Plain Flange – Medium", 50, 11.01, 2.02, 1000, false),
+  P("Plain Flange – Slow", 50, 11.01, 2.02, 2250, false),
+  P("Plain Flange – Slower", 50, 11.01, 2.02, 3500, false),
+  P("Plain Flange – Slowest", 50, 11.01, 2.02, 4750, false),
+  P("Soft Flange", 50, 11.01, 2.02, 2000, false),
+  P("Distorto – High", 100, 4.99, 4.00, 300, true, 20),
+  P("Distorto – Medium", 70, 4.94, 3.95, 500, true, 3.95),
+  P("Distorto – Low", 70, 4.99, 2.97, 600, true, 1.98),
+  { name: "App 0.7 starting values", settings: { flangePercent: 80, feedback: false, delay: 5, delayUnits: 3, width: 5, period: 800, modulation: SIN, envelopeFollower: false, depth: 1.9, depthUnits: 3, louderMeans: LONGER } },
+];
+const presetBox = Lab.presets({ container: Lab.$("presets"), module: "Flanger", factory: FACTORY,
+  get: () => ({ ...st }), set: (s) => { Object.assign(st, s); ui.sync(); update(); } });
+
+let trace = null, info = {}, tlCache = null;
+function render() {
+  const s = Lab.snd; if (!s) return;
+  // The dialog's ms → the bytes the app stores, at this file's rate and depth.
+  const set = { ...st };
+  for (const k of ["delay", "width", "period", "depth"]) set[k] = Lab.msToBytes(st[k], s.rate, s.bits);
+  trace = new Float32Array(s.len).fill(NaN);
+  const out = s.ch.map((ch, i) => { const x = Lab.toInts(ch, s.bits); FX.flangerTrack(x, set, s.bits, 0, x.length, i === 0 ? trace : null); return Lab.fromInts(x, s.bits); });
+  info = { p: { delayBytes: set.delay, widthBytes: set.width }, fs: Lab.frameSizeFor(s.bits) };
+  Lab.setResult(out);
+  syncReadout(); drawTimeline();
+}
+function update() { syncReadout(); drawTimeline(); Lab.schedule(render); }
+
+// ───────────── readout + timeline ─────────────
+const notch = (lo, hi, rate) => (hi <= 0 ? "— (no delay)" : `${Lab.fmtHz(rate / (2 * hi))} … ${lo > 0 ? Lab.fmtHz(rate / (2 * lo)) : "∞"}`);
+function syncReadout() {
+  const s = Lab.snd, rate = s ? s.rate : 44100, bits = s ? s.bits : 16, fs = Lab.frameSizeFor(bits);
+  const b = (ms) => Lab.msToBytes(ms, rate, bits) / fs;
+  const dMin = Math.max(0, b(st.delay) - b(st.width)), dMax = b(st.delay) + b(st.width);
+  const rows = [
+    ["Delay / Width", `${b(st.delay)} / ${b(st.width)} samples`],
+    ["Period", `${b(st.period)} samples (${(1000 / st.period).toFixed(2)} Hz)`],
+    ["Sweep (LFO only)", `${Lab.fmtS(dMin / rate)} … ${Lab.fmtS(dMax / rate)}`],
+    ["First notch", notch(dMin, dMax, rate)],
+    ["Notch depth", st.flangePercent === 50 ? "full (50 % = equal mix)" : `${Lab.fmtDb(Math.abs(100 - 2 * st.flangePercent) / 100)} (deepest at 50 %)`],
+    ["Untouched head", `${Lab.fmtS((b(st.delay) + b(st.width)) / rate)} at the start`],
+    ["Direction", st.feedback ? "forward — reads its own output" : "backward — LFO starts at the end"],
+    ["Clipping", `<span class="v-good">impossible</span> (dry + wet weights = 100 %)`],
+  ];
+  if (trace && s) {
+    let lo = Infinity, hi = -Infinity; for (let i = 0; i < trace.length; i++) { const v = trace[i]; if (v === v) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+    if (lo <= hi) { rows.splice(3, 0, ["Delay used", `${Lab.fmtS(lo / rate)} … ${Lab.fmtS(hi / rate)}`]); rows[4][1] = notch(lo, hi, rate); }
+  }
+  if (Lab.lastRenderMs) rows.push(["Render", `${Lab.lastRenderMs.toFixed(0)} ms`]);
+  Lab.readout(Lab.$("readout"), rows);
+  Lab.$("dirnote").textContent = st.feedback ? "→ processed forward" : "← processed backward (feedback off)";
+}
+function drawTimeline(playSec) {
+  const cv = Lab.$("tl"), { g, w, h } = Lab.prep(cv), s = Lab.snd;
+  const padL = 44, top = 8, bot = h - 16;
+  g.font = "10px -apple-system, sans-serif";
+  if (!s || !trace) { g.fillStyle = Lab.css("--muted"); g.textAlign = "center"; g.fillText("Load a sound to see the sweep", w / 2, h / 2); return; }
+  const rate = s.rate, dur = Lab.axisDur() || s.len / rate;
+  const fs = info.fs, dS = info.p.delayBytes / fs, wS = info.p.widthBytes / fs;
+  let hiV = dS + wS; for (let i = 0; i < trace.length; i += 64) if (trace[i] > hiV) hiV = trace[i];
+  const hiMs = Math.max(1, hiV / rate * 1000) * 1.08;
+  const y = (ms) => bot - (ms / hiMs) * (bot - top), x = (t) => padL + t / dur * (w - padL - 6);
+  g.strokeStyle = Lab.css("--grid"); g.fillStyle = Lab.css("--muted"); g.textAlign = "right"; g.lineWidth = 1;
+  const step = hiMs > 40 ? 10 : hiMs > 16 ? 5 : hiMs > 6 ? 2 : hiMs > 2 ? 0.5 : 0.2;
+  for (let v = 0; v <= hiMs; v += step) { const yy = Math.round(y(v)) + .5; g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - 6, yy); g.stroke(); g.fillText(+v.toFixed(1) + " ms", padL - 4, yy + 3); }
+  // untouched head
+  g.fillStyle = Lab.css("--grid"); g.fillRect(padL, top, x((dS + wS) / rate) - padL, bot - top);
+  g.setLineDash([2, 3]); g.strokeStyle = Lab.css("--muted");
+  for (const v of [dS - wS, dS + wS]) { const yy = y(Math.max(0, v) / rate * 1000); g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - 6, yy); g.stroke(); }
+  g.setLineDash([]);
+  // min/max per pixel
+  const px = Math.max(1, Math.floor((w - padL - 6) * (s.len / rate) / dur));
+  if (!tlCache || tlCache.trace !== trace || tlCache.px !== px) {
+    const LO = new Float32Array(px).fill(Infinity), HI = new Float32Array(px).fill(-Infinity), per = s.len / px;
+    for (let i = 0; i < px; i++) {
+      const a = Math.floor(i * per), b = Math.max(a + 1, Math.floor((i + 1) * per));
+      for (let k = a; k < b; k++) { const v = trace[k]; if (v === v) { if (v < LO[i]) LO[i] = v; if (v > HI[i]) HI[i] = v; } }
+    }
+    tlCache = { trace, px, LO, HI };
+  }
+  g.fillStyle = Lab.css("--filt");
+  for (let i = 0; i < px; i++) {
+    const lo = tlCache.LO[i], hi = tlCache.HI[i]; if (lo > hi) continue;
+    const y0 = y(hi / rate * 1000), y1 = y(lo / rate * 1000); g.fillRect(padL + i, y0, 1, Math.max(1.5, y1 - y0));
+  }
+  if (playSec != null) { g.fillStyle = Lab.css("--play"); g.fillRect(x(playSec), top, 1.5, bot - top); }
+  g.fillStyle = Lab.css("--muted"); g.textAlign = "left"; g.fillText("0 s", padL, h - 3); g.textAlign = "right"; g.fillText(dur.toFixed(2) + " s", w - 6, h - 3);
+}
+
+Lab.init({
+  id: "flanger", title: "Flanger Lab", sgramN: 4096,
+  onSound: () => render(),
+  onPlayhead: (p) => drawTimeline(p),
+  exportName: () => `Flanger ${st.flangePercent}% d${st.delay} w${st.width} p${st.period}`,
+});
+update();
+</script>
+</body>
+</html>
