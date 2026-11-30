@@ -76,7 +76,7 @@ The 0.6.1, 0.6.0, 0.5.0 and 0.4.0 indexes still hold for everything else.
 - [x] 2.5 **Open several Sounds** at once (asked by the author before the release)
 
 ### 3. Release
-- [ ] 3.1 Re-sync the spec snapshot, version 0.7.0, README and manual (multi-selection, caret), `package.sh`; tag, GitHub release and merge into `main`, each on the author's go-ahead
+- [x] 3.1 Re-sync the spec snapshot, version 0.7.0, README and manual (multi-selection, caret), `package.sh`; tag, GitHub release and merge into `main`, each on the author's go-ahead
 
 ## Verification per sub-step
 - Tests: `cmake -S native/tests -B native/tests/build -G Ninja && cmake --build native/tests/build`, then **from `native/tests`** run `./build/effect-fixtures`, `./build/engine-tests` and `./build/state-tests`.
@@ -103,3 +103,4 @@ One line per finished sub-step: date · sub-step · what was verified · commit.
 - 2026-11-30 · 2.5 · The author tried it in the dev build: "Ça marche". Step 2 complete. · (this commit)
 - 2026-11-30 · 3.1 (part) · Version 0.7.0 (CMake); README (download names, the group paragraph: marquee, ⌘A, white outside the group; Open Sound takes several files; plan links) and the manual (version; lavender empty canvas; Open Sound with several files; double-click Stop; the caret saved, not the selection; chapter 7: white outside the group, the marquee, ⇧-drag, Esc, ⌘A, Colour and Rename on one sound; Select All and Open Sound rows). The manual's multi-selection screenshot shows only two members and stays true. `effect-fixtures` (215/215), `engine-tests`, `state-tests` pass; `package.sh`: app, VST3 and AU universal, all 0.7.0, `native/dist/SoundEffects-0.7.0-macOS.dmg` (sha256 90841ca9…) and `.zip` (66cff9b6…). Tag, merge and release wait for the author's go-ahead. · (this commit)
 - 2026-11-30 · 3.1 (part) · On the author's go-ahead ("Tag + merge"): `origin/main` had nothing new; `main` fast-forwarded to `650870f` and pushed, lightweight tag `v0.7.0` on the same commit and pushed. The dmg and zip in `native/dist` are that commit's. GitHub release not made: it waits for the author's go-ahead. · (this commit)
+- 2026-11-30 · 3.1 · On the author's go-ahead ("Yes, publish"): **GitHub release 0.7.0** published as latest, https://github.com/gthoreau/SoundEffects/releases/tag/v0.7.0, on tag `v0.7.0`, with `SoundEffects-0.7.0-macOS.dmg` (sha256 90841ca9…) and `.zip` (66cff9b6…), the uploaded digests matching the local files; notes in the 0.6.1 release's shape (upgrading, New, Changed, Fixed, Not yet). 0.7.0 is released. · (this commit)
