@@ -276,9 +276,10 @@ void SoundEffectsAudioProcessorEditor::getCommandInfo (juce::CommandID id, juce:
         case cmd::crop:          active = can (WindowComponent::Action::crop); break;
         case cmd::insertSilence: active = can (WindowComponent::Action::insertSilence); break;
 
-        // Colour and name are one Sound's own: greyed while two or more are selected.
+        // Colour and name are one Sound's own: in a multi-selection they act on the
+        // primary alone (0.7.0; greyed in 0.6.0).
         case cmd::soundColour:
-            active = engineWindow != nullptr && os8::colorThemeShown() && ! canvas.soundSelection().isGroup();
+            active = engineWindow != nullptr && os8::colorThemeShown();
             break;
         case cmd::rename:        active = can (WindowComponent::Action::rename); break;
         case cmd::selectAudioSource: active = can (WindowComponent::Action::selectAudioSource); break;
@@ -618,8 +619,7 @@ juce::PopupMenu::Item SoundEffectsAudioProcessorEditor::colourRow()
     juce::PopupMenu::Item row ("Color: " + os8::themeName (w->tint));
     // With the Color Theme hidden the row stays, named and with the colour that
     // will come back, but greyed and with no submenu (the spec's note).
-    // In a multi-selection too (its Sounds keep their colours).
-    if (os8::colorThemeShown() && ! canvas.soundSelection().isGroup())
+    if (os8::colorThemeShown())
         row.subMenu = std::make_unique<juce::PopupMenu> (colourMenu());
     else
         row.setEnabled (false);
@@ -633,7 +633,7 @@ bool SoundEffectsAudioProcessorEditor::showColourMenu()
     // ⌘T: the Color submenu, dropped down under the selected Window's title bar.
     auto* w = targetWindow();
     if (w == nullptr || processorRef.engine().windowById (canvas.selectedWindowId()) == nullptr
-        || ! os8::colorThemeShown() || canvas.soundSelection().isGroup())
+        || ! os8::colorThemeShown())
         return false;
     auto menu = colourMenu();
     menu.setLookAndFeel (&Os8AppMenuLookAndFeel::instance());

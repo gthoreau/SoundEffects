@@ -1792,7 +1792,7 @@ se::PlayOptions WindowComponent::playButtonOptions() const
 void WindowComponent::beginNameEdit()
 {
     auto* d = doc();
-    if (d == nullptr || nameEditor != nullptr || grouped) return;   // no renaming in a multi-selection
+    if (d == nullptr || nameEditor != nullptr) return;   // in a multi-selection too: this Sound alone
 
     draggingTitle = false;   // the double-click's own mouseDown armed a title drag
 
@@ -1919,7 +1919,6 @@ bool WindowComponent::canPerform (Action a) const
                                         return viewSpanFrac < 1.0;
         case Action::fitSelection:      return d->maxTrackSize() > 0 && d->selEnd > d->selSt;
         case Action::rename:
-            return ! grouped;
         case Action::playPause: case Action::stop:
         case Action::selectAll:
         case Action::leaveSilence:
