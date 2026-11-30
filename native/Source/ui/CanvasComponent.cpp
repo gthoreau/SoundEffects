@@ -242,6 +242,18 @@ void CanvasComponent::selectWindow (uint64_t id)
     if (selection.click (id)) selectionChanged();
 }
 
+bool CanvasComponent::selectAllSounds()
+{
+    // As a marquee over the whole board: back to front, so the frontmost is primary.
+    std::vector<uint64_t> all;
+    for (auto* child : world.getChildren())
+        if (auto* wc = dynamic_cast<WindowComponent*> (child); wc != nullptr && wc->isVisible())
+            all.push_back (wc->windowId());
+    if (all.empty()) return false;
+    if (selection.marquee ({}, all, false)) selectionChanged();
+    return true;
+}
+
 void CanvasComponent::shiftClickWindow (uint64_t id)
 {
     auto* wc = find (id);

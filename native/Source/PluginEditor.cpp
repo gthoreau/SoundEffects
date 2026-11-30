@@ -262,7 +262,9 @@ void SoundEffectsAudioProcessorEditor::getCommandInfo (juce::CommandID id, juce:
         case cmd::leaveSilence:  active = can (WindowComponent::Action::leaveSilence); break;
         case cmd::shiftSound:    active = can (WindowComponent::Action::shiftSound); break;
         case cmd::clear:         active = can (WindowComponent::Action::clear); break;
-        case cmd::selectAll:     active = can (WindowComponent::Action::selectAll); break;
+        // With no Sound selected, Select All selects every Sound (0.7.0).
+        case cmd::selectAll:     active = w != nullptr ? can (WindowComponent::Action::selectAll)
+                                                       : canvas.numWindows() > 0; break;
         case cmd::extendToBeginning: active = can (WindowComponent::Action::extendToBeginning); break;
         case cmd::extendToEnd:   active = can (WindowComponent::Action::extendToEnd); break;
         case cmd::extendAbove:   active = can (WindowComponent::Action::extendAbove); break;
@@ -375,7 +377,8 @@ bool SoundEffectsAudioProcessorEditor::perform (const InvocationInfo& info)
         case cmd::leaveSilence:  return act (WindowComponent::Action::leaveSilence);
         case cmd::shiftSound:    return act (WindowComponent::Action::shiftSound);
         case cmd::clear:         return act (WindowComponent::Action::clear);
-        case cmd::selectAll:     return act (WindowComponent::Action::selectAll);
+        case cmd::selectAll:     return w != nullptr ? act (WindowComponent::Action::selectAll)
+                                                     : canvas.selectAllSounds();
         case cmd::extendToBeginning: return act (WindowComponent::Action::extendToBeginning);
         case cmd::extendToEnd:   return act (WindowComponent::Action::extendToEnd);
         case cmd::extendAbove:   return act (WindowComponent::Action::extendAbove);

@@ -104,6 +104,10 @@ public:
     const se::SoundGroup& soundSelection() const noexcept { return selection; }
     /** A plain click on a Sound, or on the empty canvas (0). */
     void selectWindow (uint64_t id);
+    /** Select All with no Sound selected (0.7.0): every Sound joins, the frontmost
+        primary. Returns false if the canvas has none. */
+    bool selectAllSounds();
+    int numWindows() const noexcept { return (int) windows.size(); }
     /** ⇧-click on a Sound or its strip: into the multi-selection, or out of it. A
         Sound that joins is raised and revealed, as a plain click on its strip does. */
     void shiftClickWindow (uint64_t id);
