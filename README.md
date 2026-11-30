@@ -24,7 +24,7 @@ unsynchronised loopers you arrange spatially.
 
 ## Download
 
-**SoundEffects 0.6.1** — the app plus the **VST3** and **Audio Unit** plug-ins,
+**SoundEffects 0.7.0** — the app plus the **VST3** and **Audio Unit** plug-ins,
 universal (Apple Silicon + Intel), macOS 11 Big Sur or later.
 
 Download it from the
@@ -33,8 +33,8 @@ It comes one of two ways, and they install identically:
 
 | | |
 |---|---|
-| `SoundEffects-0.6.1-macOS.dmg` | A disk image. Open it and drag the app into Applications; the plug-ins are in its `Plug-ins` folder. |
-| `SoundEffects-0.6.1-macOS.zip` | The same in an archive, for when it came by email. Unzip, move the app into Applications. |
+| `SoundEffects-0.7.0-macOS.dmg` | A disk image. Open it and drag the app into Applications; the plug-ins are in its `Plug-ins` folder. |
+| `SoundEffects-0.7.0-macOS.zip` | The same in an archive, for when it came by email. Unzip, move the app into Applications. |
 
 <details>
 <summary>Why two formats?</summary>
@@ -119,10 +119,11 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SoundEffects.vst3 ~
   Each window plays **Forward, Backward or Ping-pong** (`D`, or the strip on the
   Play button) and switches mid-play without a glitch. A running loop follows the
   selection as you change it.
-- **Several sounds at once.** **⇧-click** windows or mixer strips to group
+- **Several sounds at once.** **⇧-click** windows or mixer strips, drag a
+  marquee across the empty canvas, or press ⌘A with nothing selected to group
   them: Play, Pause, Stop, Direction, 2×, Loop, Mute, Solo and the Keyboard then
-  act on all of them, starting in the same instant. Everything else stays per
-  window.
+  act on all of them, starting in the same instant. Sounds outside the group turn
+  white. Everything else stays per window.
 - **No clicks.** Starting, stopping, loop wraps, keyboard notes, mutes and
   faders are smoothed over a few milliseconds. The audio itself is not changed.
 - **Recording.** The **Source** button (⌘⇧R) records from an audio input, from
@@ -168,7 +169,8 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/SoundEffects.vst3 ~
   an `Assets` folder with every track as a WAV. **Export Sound** and **Import
   Sound** move single sounds between canvases; Export also writes a **WAV stereo
   mixdown** or **mono stems**. **Open Sound** (⌘O) reads WAV and
-  AIFF; a stereo file arrives as two tracks routed left and right.
+  AIFF, several files at once; a stereo file arrives as two tracks routed left
+  and right.
 
 ## What doesn't work yet
 
@@ -237,8 +239,9 @@ cmake -B native/build -S native -G Ninja && cmake --build native/build
 The plug-ins are the `SoundEffects_VST3` and `SoundEffects_AU` targets of the
 same build.
 
-The 0.6.1 work, its decisions and its journal are in
-[docs/0.6.1/PLAN.md](docs/0.6.1/PLAN.md); 0.6.0 is in
+The 0.7.0 work, its decisions and its journal are in
+[docs/0.7.0/PLAN.md](docs/0.7.0/PLAN.md); 0.6.1 is in
+[docs/0.6.1/PLAN.md](docs/0.6.1/PLAN.md), 0.6.0 in
 [docs/0.6.0/PLAN.md](docs/0.6.0/PLAN.md), 0.5.0 in
 [docs/0.5.0/PLAN.md](docs/0.5.0/PLAN.md), 0.4.0 in
 [docs/0.4.0/PLAN.md](docs/0.4.0/PLAN.md), and what comes next is in

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SoundEffects User Manual</title>
-<meta name="description" content="The user manual for SoundEffects 0.6.1, a native macOS rebuild of Alberto Ricci's destructive sound editor.">
+<meta name="description" content="The user manual for SoundEffects 0.7.0, a native macOS rebuild of Alberto Ricci's destructive sound editor.">
 <style>
 @font-face { font-family: "Chicago"; src: url("fonts/ClassicChicago.ttf") format("truetype"); font-display: swap; }
 :root {
@@ -95,7 +95,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <div class="layout">
 <nav class="toc" aria-label="Contents">
   <p class="brand">SoundEffects</p>
-  <p class="ver">User manual · version 0.6.1</p>
+  <p class="ver">User manual · version 0.7.0</p>
   <ol>
     <li><a href="#welcome">Welcome</a></li>
     <li><a href="#install">Installing</a></li>
@@ -121,7 +121,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <main>
 <header class="hero">
   <h1>SoundEffects</h1>
-  <p class="lede">A canvas of looping sounds, each one a window you can record into, cut up, run through effects and play against the others. This is the manual for version 0.6.1.</p>
+  <p class="lede">A canvas of looping sounds, each one a window you can record into, cut up, run through effects and play against the others. This is the manual for version 0.7.0.</p>
   <figure class="photo"><img src="img/hero.png" alt="The SoundEffects canvas: seven coloured sound windows, the mixer on the left, the Effects panel on the right, the keyboard palette at the bottom." width="1400" height="850"><figcaption>The whole app at a glance: the canvas in the middle, the mixer and the Magnetophon on the left, the Effects panel on the right.</figcaption></figure>
 </header>
 
@@ -150,7 +150,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <section id="install"><h2><span>2. Installing</span></h2><div class="body">
   <p>SoundEffects needs <strong>macOS 11 Big Sur or later</strong>, on Apple Silicon or Intel. The download holds the app plus the VST3 and Audio Unit plug-ins.</p>
   <ol>
-    <li>Get <code>SoundEffects-0.6.1-macOS.dmg</code> or <code>.zip</code> from the <a href="https://github.com/gthoreau/SoundEffects/releases">releases page</a>.</li>
+    <li>Get <code>SoundEffects-0.7.0-macOS.dmg</code> or <code>.zip</code> from the <a href="https://github.com/gthoreau/SoundEffects/releases">releases page</a>.</li>
     <li>Drag <strong>SoundEffects</strong> into your <strong>Applications</strong> folder (open the <code>.dmg</code>, or unzip the <code>.zip</code> first).</li>
     <li>Launch it. macOS will refuse with <em>"Apple could not verify SoundEffects is free of malware."</em> That is expected.</li>
     <li>Open <strong>System Settings → Privacy &amp; Security</strong>, scroll to the Security section, click <strong>Open Anyway</strong> next to SoundEffects, and confirm.</li>
@@ -193,6 +193,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
     <li><kbd>⌘</kbd><kbd>1</kbd> returns to 100%. <kbd>⌘</kbd><kbd>0</kbd> zooms to fit every window.</li>
     <li><strong>Pan</strong> by dragging with the right mouse button, or hold <kbd>H</kbd> and drag.</li>
   </ul>
+  <p>With no sound selected the canvas is lavender; select a sound and it takes that sound's colour.</p>
   <div class="row">
     <figure><img src="img/zoombar.png" alt="The zoom bar: grid and free-canvas buttons, a zoom slider with minus and plus, a 100% button and a keyboard button." width="688" height="88" style="width:344px"><figcaption>The zoom bar. On the left, the grid and free-canvas switch. Then the zoom slider and the 100% button. On the right, the keyboard.</figcaption></figure>
   </div>
@@ -209,7 +210,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 </div></section>
 
 <section id="windows"><h2><span>5. Sound windows and tracks</span></h2><div class="body">
-  <p>Make a window with <strong>New Sound</strong> (<kbd>⌘</kbd><kbd>N</kbd>), or load a file with <strong>Open Sound</strong> (<kbd>⌘</kbd><kbd>O</kbd>), which reads WAV and AIFF. A stereo file arrives as two tracks, routed left and right.</p>
+  <p>Make a window with <strong>New Sound</strong> (<kbd>⌘</kbd><kbd>N</kbd>), or load files with <strong>Open Sound</strong> (<kbd>⌘</kbd><kbd>O</kbd>), which reads WAV and AIFF. Pick several files in the dialog to open them all at once, each in its own window. A stereo file arrives as two tracks, routed left and right.</p>
   <div class="anno">
     <img src="img/window.png" alt="A sound window with two tracks, numbered 1 to 9 for the parts described below." width="1072" height="516">
     <span class="pin" style="left:8.5%;top:6.6%">1</span>
@@ -250,7 +251,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
   <table>
     <tr><th>Key</th><th>Does</th></tr>
     <tr><td><kbd>Space</kbd></td><td>Play. While it plays, the same key pauses.</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>Stop.</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Stop. Double-click the Stop button to also send the caret back to the start; a selection stays as it is.</td></tr>
     <tr><td><kbd>F</kbd></td><td>Advance: play at double speed.</td></tr>
     <tr><td><kbd>L</kbd></td><td>Loop on or off.</td></tr>
     <tr><td><kbd>D</kbd></td><td>Flip direction.</td></tr>
@@ -268,11 +269,12 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 </div></section>
 
 <section id="group"><h2><span>7. Multi-selection of sounds</span></h2><div class="body">
-  <p><kbd>⇧</kbd>-click a window, or its mixer strip, to add it to a <strong>group</strong>; <kbd>⇧</kbd>-click it again to take it out. Every member's title bar is striped. The one you clicked last keeps the heavier frame: the Effects panel, the selection fields and the Keyboard readout show that one.</p>
+  <p><kbd>⇧</kbd>-click a window, or its mixer strip, to add it to a <strong>group</strong>; <kbd>⇧</kbd>-click it again to take it out. Every member's title bar is striped, and the sounds outside the group turn white, windows and mixer strips. The one you clicked last keeps the heavier frame: the Effects panel, the selection fields and the Keyboard readout show that one.</p>
+  <p>You can also <strong>drag a marquee</strong> from an empty part of the canvas: every window it touches joins, and the canvas scrolls when you drag past its edge. Hold <kbd>⇧</kbd> to add to the group you already have; <kbd>Esc</kbd> while dragging puts the previous selection back. With no sound selected, <strong>Select All</strong> (<kbd>⌘</kbd><kbd>A</kbd>) selects every sound.</p>
   <ul>
     <li><strong>Shared:</strong> Play, Pause, Stop, Direction, Advance, Loop, Mute, Solo and the Keyboard (mouse and MIDI). Use any of them, by button, key or Sound menu, on one member and all members take the same state, in the same instant.</li>
     <li><strong>Not shared:</strong> Record, selections, effects, loop points, volume and balance. A sound joining a group keeps its own state until you next use a shared control.</li>
-    <li>Colour and Rename are greyed out while two or more sounds are grouped.</li>
+    <li>Colour and Rename act on one sound only: the one you clicked last (Sound menu), or the window whose title bar you double-click.</li>
     <li>The group ends when you click a sound outside it, or the empty canvas.</li>
   </ul>
   <figure><img src="img/multi-selection.png" alt="Two grouped sound windows: both title bars are striped, and one has the heavier frame." width="544" height="388" style="width:544px"><figcaption>Drums and Voice are grouped. Drums, clicked last, has the heavier frame.</figcaption></figure>
@@ -304,6 +306,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 
 <section id="editing"><h2><span>9. Selecting and editing</span></h2><div class="body">
   <p>Drag across a waveform to select. The selection is one rectangle: a range of tracks and one span of time. Its start, length and end show in the window header, where you can type exact values. Choose seconds, milliseconds or samples with the menu beside the fields.</p>
+  <p>Saving keeps the caret, not the selection: a sound comes back with its caret at the start, or at the start of the selection it had.</p>
   <h3>Edit menu</h3>
   <table>
     <tr><th>Command</th><th>Key</th><th>Does</th></tr>
@@ -316,7 +319,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
   <h3>Selection menu</h3>
   <table>
     <tr><th>Command</th><th>Key</th><th>Does</th></tr>
-    <tr><td>Select All</td><td><kbd>⌘</kbd><kbd>A</kbd></td><td>Every track, the whole length.</td></tr>
+    <tr><td>Select All</td><td><kbd>⌘</kbd><kbd>A</kbd></td><td>Every track, the whole length. With no sound selected, every sound on the canvas.</td></tr>
     <tr><td>Extend to Beginning / End</td><td><kbd>⌘</kbd><kbd>←</kbd> <kbd>→</kbd></td><td>Stretches the selection to the start or end.</td></tr>
     <tr><td>Extend Above / Below</td><td><kbd>⌘</kbd><kbd>↑</kbd> <kbd>↓</kbd></td><td>Adds the track above or below.</td></tr>
     <tr><td>Insert Silence</td><td><kbd>⇧</kbd><kbd>⌫</kbd></td><td>Puts silence the length of the selection at its start.</td></tr>
@@ -447,7 +450,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
     <tr><td>Save Canvas as…</td><td><kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd></td><td>The same, to a new place. Use it to keep a copy before a destructive edit.</td></tr>
     <tr><td>Open Canvas / New Canvas</td><td><kbd>⌘</kbd><kbd>⇧</kbd><kbd>O</kbd> / <kbd>N</kbd></td><td>Open a saved canvas, or start an empty one.</td></tr>
     <tr><td>Revert Canvas</td><td></td><td>Goes back to the last saved version.</td></tr>
-    <tr><td>Open Sound</td><td><kbd>⌘</kbd><kbd>O</kbd></td><td>Reads a WAV or AIFF file into a new window. Stereo arrives as two tracks.</td></tr>
+    <tr><td>Open Sound</td><td><kbd>⌘</kbd><kbd>O</kbd></td><td>Reads WAV or AIFF files, each into a new window. Stereo arrives as two tracks.</td></tr>
     <tr><td>Export Sound… / Import Sound…</td><td></td><td>Move a single sound between canvases. Export also writes a <strong>WAV stereo mixdown</strong> (the sound as its mixer strip plays it: routing, volume and balance, without Main Level) or <strong>WAV mono stems</strong> (one file per track, before the fader).</td></tr>
   </table>
   <div class="row">
