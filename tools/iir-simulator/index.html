@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIR Filter Simulator</title>
+<style>
+:root {
+  --bg: #e9e9e9; --panel: #f7f7f7; --ink: #1b1b1b; --muted: #666; --line: #c4c4c4;
+  --grid: #dcdcdc; --accent: #2a62c9; --orig: #8a8a8a; --filt: #2a62c9; --app: #c2410c;
+  --warn: #b45309; --bad: #b91c1c; --good: #15803d; --play: #e11d48;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #18191b; --panel: #222327; --ink: #e8e8e8; --muted: #9a9a9a; --line: #3a3b40;
+    --grid: #2e2f34; --accent: #6b9bff; --orig: #8d8d8d; --filt: #6b9bff; --app: #fb923c;
+    --warn: #f59e0b; --bad: #f87171; --good: #4ade80; --play: #fb7185;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+header h1 { font-size: 15px; margin: 0; }
+#drop { flex: 1; min-width: 260px; border: 1.5px dashed var(--line); border-radius: 6px; padding: 8px 12px; color: var(--muted); cursor: pointer; }
+#drop.over { border-color: var(--accent); color: var(--accent); }
+#drop b { color: var(--ink); }
+main { display: grid; grid-template-columns: 330px 1fr; gap: 12px; padding: 12px 16px; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+section h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--ink); padding: 6px 4px; font: inherit; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent); color: #fff; }
+.formula { font-family: ui-monospace, Menlo, monospace; font-size: 12px; margin: 8px 0 4px; color: var(--muted); }
+.coef { display: grid; grid-template-columns: 22px 1fr 78px; align-items: center; gap: 8px; margin: 6px 0; }
+.coef label { font-weight: 600; font-family: ui-monospace, Menlo, monospace; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=number] { width: 100%; font: 12px ui-monospace, Menlo, monospace; padding: 3px 4px; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; }
+.note { font-size: 11.5px; color: var(--muted); margin: 2px 0 0 30px; min-height: 1em; }
+.note.warn { color: var(--warn); }
+.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.check { display: flex; gap: 6px; align-items: flex-start; margin: 7px 0; cursor: pointer; }
+.check input { margin-top: 2px; }
+.check small { display: block; color: var(--muted); }
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+button.btn { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); cursor: pointer; text-align: left; }
+button.btn:hover { border-color: var(--accent); }
+button.btn small { display: block; color: var(--muted); font-size: 11px; }
+table.read { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.read td { padding: 2px 0; }
+table.read td:last-child { text-align: right; font-family: ui-monospace, Menlo, monospace; }
+.v-warn { color: var(--warn); } .v-bad { color: var(--bad); font-weight: 600; } .v-good { color: var(--good); }
+canvas { display: block; width: 100%; }
+#resp { height: 260px; } #spec { height: 200px; } .wave { height: 96px; cursor: pointer; border-radius: 4px; }
+.wavehead { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 2px; font-size: 12px; }
+.wavehead.active b { color: var(--accent); }
+.legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; margin-top: 4px; }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
+#transport { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line); flex-wrap: wrap; }
+#transport .seg { min-width: 220px; }
+#transport .seg button { padding: 7px 10px; font-weight: 600; }
+#play { min-width: 80px; font-weight: 600; text-align: center; }
+#pos { font-family: ui-monospace, Menlo, monospace; color: var(--muted); min-width: 110px; }
+kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+.hint { color: var(--muted); font-size: 11.5px; }
+[disabled] { opacity: .45; cursor: default !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>IIR Filter Simulator <span class="hint">— SoundEffects' Low Pass / High Pass / Shelving</span></h1>
+  <div id="drop" tabindex="0"><b>Drop a WAV or AIFF here</b> or click to choose a file. <span id="fileinfo"></span></div>
+  <input id="file" type="file" accept=".wav,.wave,.aif,.aiff,.aifc,audio/*" hidden>
+</header>
+
+<main>
+  <div class="col">
+    <section>
+      <h2>Filter</h2>
+      <div class="seg" id="kind">
+        <button data-k="lp" class="on">Low Pass</button><button data-k="hp">High Pass</button><button data-k="sh">Shelving</button>
+      </div>
+      <div class="formula" id="formula"></div>
+      <div class="coef"><label for="aR">A</label><input id="aR" type="range" min="-2" max="2" step="0.001"><input id="aN" type="number" step="0.001"></div>
+      <div class="note" id="aNote"></div>
+      <div class="coef"><label for="bR">B</label><input id="bR" type="range" min="-1.2" max="1.2" step="0.001"><input id="bN" type="number" step="0.001"></div>
+      <div class="note" id="bNote"></div>
+      <div class="coef" id="fcRow"><label for="fcN" title="cutoff">f<sub>c</sub></label><span class="hint" id="fcLabel">−3 dB point (Hz) — type to set B</span><input id="fcN" type="number" step="1" min="1"></div>
+    </section>
+
+    <section>
+      <h2>Mode</h2>
+      <label class="check"><input type="checkbox" id="m95"><span><b>1995 mode</b><small>As the app does it today: A, B truncated to one decimal, integer maths with per-term truncation, output clamped to the bit depth, no stability check.</small></span></label>
+      <label class="check"><input type="checkbox" id="autoGain" checked><span><b>Auto gain</b><small>Scale the filter so its loudest band sits at 0 dB (divides by the larger of the DC and Nyquist gains).</small></span></label>
+      <div class="hint">Overflow guard (always on outside 1995 mode): B is held inside ±0.999, and if the rendered result still peaks above full scale, the whole result is turned down to fit. Nothing is ever clipped.</div>
+    </section>
+
+    <section>
+      <h2>Presets</h2>
+      <div class="presets" id="presets"></div>
+    </section>
+
+    <section>
+      <h2>Readout</h2>
+      <table class="read" id="readout"></table>
+    </section>
+  </div>
+
+  <div class="col">
+    <section>
+      <h2>Frequency response |H(f)|</h2>
+      <canvas id="resp"></canvas>
+      <div class="legend">
+        <span><i style="border-color:var(--filt)"></i>what you hear (incl. gains applied)</span>
+        <span><i style="border-color:var(--app);border-top-style:dashed"></i>the app today, same A/B (quantised, no gain)</span>
+        <span><i style="border-color:var(--muted);border-top-style:dotted"></i>cutoff</span>
+      </div>
+    </section>
+    <section>
+      <h2>Spectrum — before / after (averaged over the file)</h2>
+      <canvas id="spec"></canvas>
+      <div class="legend">
+        <span><i style="border-color:var(--orig)"></i>original</span>
+        <span><i style="border-color:var(--filt)"></i>filtered</span>
+      </div>
+    </section>
+    <section>
+      <h2>Waveforms <span class="hint" style="text-transform:none;letter-spacing:0">— same scale; click to seek</span></h2>
+      <div class="wavehead" id="hO"><b>Original</b><span class="hint" id="pkO"></span></div>
+      <canvas id="wO" class="wave"></canvas>
+      <div class="wavehead" id="hF"><b>Filtered</b><span class="hint" id="pkF"></span></div>
+      <canvas id="wF" class="wave"></canvas>
+    </section>
+  </div>
+</main>
+
+<div id="transport">
+  <button class="btn" id="play" disabled>▶ Play</button>
+  <div class="seg" id="ab">
+    <button data-s="o">Original</button><button data-s="f" class="on">Filtered</button>
+  </div>
+  <label class="check" style="margin:0"><input type="checkbox" id="loop" checked><span>Loop</span></label>
+  <span class="row" style="margin:0">Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" style="width:110px"></span>
+  <span id="pos"></span>
+  <button class="btn" id="export" disabled>Save filtered WAV</button>
+  <span class="hint"><kbd>Space</kbd> play/stop · <kbd>S</kbd> switch original/filtered · <kbd>L</kbd> loop</span>
+</div>
+
+<script>
+"use strict";
+// ───────────────────────────── state ─────────────────────────────
+const st = {
+  kind: "lp", A: 0.3, B: 0.7, m95: false, autoGain: true,
+  snd: null,           // { name, rate, bits, ch: Float32Array[], len }
+  out: null,           // Float32Array[] filtered
+  info: {},            // render info
+  specO: null, specF: null,
+  listen: "f", playing: false, loop: true,
+};
+const B_MAX = 0.999;
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : "∞");
+const dB = (g) => 20 * Math.log10(Math.max(Math.abs(g), 1e-12));
+const fmtDb = (g) => { const v = dB(g); return (v > 0 ? "+" : "") + v.toFixed(1) + " dB"; };
+const fmtHz = (f) => (f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 1 : 2) + " kHz" : Math.round(f) + " Hz");
+const rate = () => (st.snd ? st.snd.rate : 44100);
+
+// ───────────────────────────── filter maths ─────────────────────────────
+// All three are first-order: H(z) = (b0 + b1 z⁻¹) / (1 + a1 z⁻¹).
+function tf(kind, A, B) {
+  if (kind === "lp") return { b0: A, b1: 0, a1: -B };   // y = A x + B y1
+  if (kind === "hp") return { b0: A, b1: 0, a1: B };    // y = A x − B y1
+  return { b0: 1, b1: A, a1: -B };                      // y = x + A x1 + B y1
+}
+function mag(t, w) {
+  const c = Math.cos(w);
+  const n = t.b0 * t.b0 + t.b1 * t.b1 + 2 * t.b0 * t.b1 * c;
+  const d = 1 + t.a1 * t.a1 + 2 * t.a1 * c;
+  return Math.sqrt(Math.max(n, 0) / Math.max(d, 1e-300));
+}
+const dcGain = (t) => (t.b0 + t.b1) / (1 + t.a1);
+const nyqGain = (t) => (t.b0 - t.b1) / (1 - t.a1);
+
+/** The coefficients actually used in the current mode. */
+function effective() {
+  if (st.m95) return { A: Math.trunc(st.A * 10) / 10, B: Math.trunc(st.B * 10) / 10 };
+  return { A: st.A, B: Math.max(-B_MAX, Math.min(B_MAX, st.B)) };
+}
+/** Auto gain: a first-order |H| is monotonic in f, so its peak is at DC or Nyquist. */
+function autoGainFor(t) {
+  if (st.m95 || !st.autoGain) return 1;
+  const pk = Math.max(Math.abs(dcGain(t)), Math.abs(nyqGain(t)));
+  return pk > 1e-9 ? 1 / pk : 1;
+}
+/** −3 dB point below the loudest end (LP/HP), or the dB midpoint of the shelf. */
+function cutoff(t, fs) {
+  const g0 = Math.abs(dcGain(t)), gN = Math.abs(nyqGain(t));
+  if (!Number.isFinite(g0) || !Number.isFinite(gN)) return null;
+  const peak = Math.max(g0, gN), low = Math.min(g0, gN);
+  if (peak < 1e-9) return null;               // A = 0 (LP/HP): silence
+  let target, kindLbl;
+  if (st.kind === "sh") {
+    if (Math.abs(dB(g0) - dB(gN)) < 0.5) return null;
+    target = Math.sqrt(Math.max(g0, 1e-12) * Math.max(gN, 1e-12)); kindLbl = "shelf midpoint";
+  } else {
+    if (low > peak / Math.SQRT2) return null;
+    target = peak / Math.SQRT2; kindLbl = "−3 dB";
+  }
+  const rising = gN > g0;
+  let lo = 0, hi = Math.PI;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2, m = mag(t, mid);
+    if ((m < target) === rising) lo = mid; else hi = mid;
+  }
+  return { f: ((lo + hi) / 2) * fs / (2 * Math.PI), label: kindLbl };
+}
+/** Inverse: the B > 0 that puts the −3 dB point at fc (LP), or its mirror (HP). */
+function bForCutoff(fc, fs) {
+  let c = Math.cos(2 * Math.PI * Math.min(fc, fs / 2 - 1) / fs);
+  if (st.kind === "hp") c = -c;
+  const k = 2 - c;
+  return k - Math.sqrt(Math.max(k * k - 1, 0));
+}
+
+// ───────────────────────────── rendering ─────────────────────────────
+function render() {
+  const s = st.snd; if (!s) return;
+  const { A, B } = effective();
+  const t = tf(st.kind, A, B);
+  const info = { A, B, clipped: 0, autoGain: 1, norm: 1, peak: 0, blowup: false };
+  const out = [];
+  if (st.m95) {
+    // Byte-for-byte the native kernel (native/Source/effects/modules/Iir.cpp).
+    const Ai = Math.trunc(st.A * 10), Bi = Math.trunc(st.B * 10);
+    const lim = 2 ** (s.bits - 1), mn = -lim, mx = lim - 1;
+    const td = (v) => Math.trunc(v / 10);     // C integer divide: truncates toward zero
+    for (const x of s.ch) {
+      const y = new Float32Array(x.length);
+      const toInt = (v) => Math.max(mn, Math.min(mx, Math.round(v * lim)));
+      const first = toInt(x[0]);
+      y[0] = first / lim;                     // first sample left unmodified
+      let yp = first, xp = first;
+      for (let n = 1; n < x.length; n++) {
+        const xi = toInt(x[n]);
+        let v = st.kind === "lp" ? td(Ai * xi) + td(Bi * yp)
+              : st.kind === "hp" ? td(Ai * xi) - td(Bi * yp)
+              : xi + td(Ai * xp) + td(Bi * yp);
+        if (v < mn) { v = mn; info.clipped++; } else if (v > mx) { v = mx; info.clipped++; }
+        y[n] = v / lim; yp = v; xp = xi;
+      }
+      out.push(y);
+    }
+    info.blowup = Math.abs(Bi) >= 10;
+  } else {
+    // Floating point, continuous coefficients, stable B.
+    const g = autoGainFor(t); info.autoGain = g;
+    const y0gain = dcGain(t);                 // seed = steady state for a constant first sample
+    let peak = 0;
+    const tmp = [];
+    for (const x of s.ch) {
+      const y = new Float64Array(x.length);
+      let yp = y0gain * x[0], xp = x[0];
+      for (let n = 0; n < x.length; n++) {
+        const xn = x[n];
+        const v = st.kind === "lp" ? A * xn + B * yp
+                : st.kind === "hp" ? A * xn - B * yp
+                : xn + A * xp + B * yp;
+        y[n] = v; yp = v; xp = xn;
+        const a = Math.abs(v * g); if (a > peak) peak = a;
+      }
+      tmp.push(y);
+    }
+    // Safety net: whatever survives the auto gain is turned down, never clipped.
+    const ceil = 0.999;
+    const norm = peak > ceil ? ceil / peak : 1;
+    info.norm = norm; info.peak = peak * norm;
+    const k = g * norm;
+    for (const y of tmp) { const f = new Float32Array(y.length); for (let n = 0; n < y.length; n++) f[n] = y[n] * k; out.push(f); }
+  }
+  st.out = out; st.info = info;
+  st.specF = spectrum(out, s.rate);
+  swapFilteredBuffer();
+}
+
+// ───────────────────────────── spectrum ─────────────────────────────
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const ncr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = ncr;
+      }
+    }
+  }
+}
+const N_FFT = 4096;
+const HANN = Float64Array.from({ length: N_FFT }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N_FFT));
+function spectrum(chs, fs) {
+  const len = chs[0].length, acc = new Float64Array(N_FFT / 2 + 1);
+  const frames = Math.max(1, Math.min(160, Math.floor(len / (N_FFT / 2))));
+  const hop = frames > 1 ? (len - N_FFT) / (frames - 1) : 0;
+  const re = new Float64Array(N_FFT), im = new Float64Array(N_FFT);
+  for (let f = 0; f < frames; f++) {
+    const off = Math.max(0, Math.floor(f * hop));
+    re.fill(0); im.fill(0);
+    for (const c of chs) for (let i = 0; i < N_FFT && off + i < len; i++) re[i] += c[off + i] * HANN[i] / chs.length;
+    fft(re, im);
+    for (let k = 0; k <= N_FFT / 2; k++) acc[k] += re[k] * re[k] + im[k] * im[k];
+  }
+  const norm = 4 / (frames * N_FFT * N_FFT * 0.25);   // full-scale sine ≈ 0 dB
+  for (let k = 0; k <= N_FFT / 2; k++) acc[k] = 10 * Math.log10(acc[k] * norm + 1e-14);
+  return acc;
+}
+
+// ───────────────────────────── drawing ─────────────────────────────
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function prep(cv) {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * d) || cv.height !== Math.round(r.height * d)) { cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+  const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height);
+  return { g, w: r.width, h: r.height };
+}
+const F_MIN = 20;
+function logAxis(w, padL, padR, fs) {
+  const fMax = fs / 2, l0 = Math.log10(F_MIN), l1 = Math.log10(fMax);
+  return { x: (f) => padL + (Math.log10(Math.max(f, F_MIN)) - l0) / (l1 - l0) * (w - padL - padR), f: (x) => 10 ** (l0 + (x - padL) / (w - padL - padR) * (l1 - l0)), fMax };
+}
+function freqGrid(g, ax, top, bot, w) {
+  g.strokeStyle = css("--grid"); g.fillStyle = css("--muted"); g.lineWidth = 1; g.font = "10px -apple-system, sans-serif"; g.textAlign = "center";
+  for (const f of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 40000]) {
+    if (f > ax.fMax) continue;
+    const x = Math.round(ax.x(f)) + .5; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke();
+    g.fillText(f >= 1000 ? f / 1000 + "k" : String(f), x, bot + 12);
+  }
+}
+function dbGrid(g, y, lo, hi, step, padL, w) {
+  g.textAlign = "right";
+  for (let v = lo; v <= hi; v += step) {
+    const yy = Math.round(y(v)) + .5; g.strokeStyle = v === 0 ? css("--line") : css("--grid");
+    g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - 8, yy); g.stroke(); g.fillText((v > 0 ? "+" : "") + v, padL - 4, yy + 3);
+  }
+}
+function drawResponse() {
+  const { g, w, h } = prep($("resp")); const fs = rate();
+  const padL = 38, padR = 8, top = 8, bot = h - 18, lo = -48, hi = 36;
+  const ax = logAxis(w, padL, padR, fs), y = (v) => top + (hi - Math.max(lo - 5, Math.min(hi + 5, v))) / (hi - lo) * (bot - top);
+  freqGrid(g, ax, top, bot, w); dbGrid(g, y, lo, hi, 12, padL, w);
+  g.save(); g.beginPath(); g.rect(padL, top, w - padL - padR, bot - top); g.clip();
+  const curve = (t, gain, color, dash, width) => {
+    g.strokeStyle = color; g.setLineDash(dash); g.lineWidth = width; g.beginPath();
+    for (let x = padL; x <= w - padR; x += 1) { const f = ax.f(x); const v = dB(gain * mag(t, 2 * Math.PI * f / fs)); x === padL ? g.moveTo(x, y(v)) : g.lineTo(x, y(v)); }
+    g.stroke(); g.setLineDash([]);
+  };
+  // The app today, same typed A and B.
+  const tApp = tf(st.kind, Math.trunc(st.A * 10) / 10, Math.trunc(st.B * 10) / 10);
+  if (!st.m95) curve(tApp, 1, css("--app"), [5, 4], 1.5);
+  const { A, B } = effective(), t = tf(st.kind, A, B);
+  const gain = st.m95 ? 1 : autoGainFor(t) * (st.info.norm || 1);
+  const stable = st.m95 ? Math.abs(B) < 1 : true;
+  curve(t, gain, css("--filt"), [], 2.25);
+  const c = stable ? cutoff(t, fs) : null;
+  if (c) {
+    const x = ax.x(c.f); g.strokeStyle = css("--muted"); g.setLineDash([2, 3]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); g.setLineDash([]);
+    g.fillStyle = css("--ink"); g.textAlign = x > w - 120 ? "right" : "left"; g.font = "11px -apple-system, sans-serif";
+    g.fillText(`${c.label} ${fmtHz(c.f)}`, x + (x > w - 120 ? -5 : 5), top + 12);
+  }
+  if (!stable) { g.fillStyle = css("--bad"); g.textAlign = "center"; g.font = "600 13px -apple-system, sans-serif"; g.fillText("|B| ≥ 1: unstable — the output grows until it clamps", (padL + w) / 2, (top + bot) / 2); }
+  g.restore();
+  g.fillStyle = css("--muted"); g.textAlign = "left"; g.fillText("dB", 4, top + 8);
+}
+function drawSpectrum() {
+  const { g, w, h } = prep($("spec")); const fs = rate();
+  const padL = 38, padR = 8, top = 8, bot = h - 18, lo = -100, hi = 0;
+  const ax = logAxis(w, padL, padR, fs), y = (v) => top + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * (bot - top);
+  freqGrid(g, ax, top, bot, w); dbGrid(g, y, lo, hi, 20, padL, w);
+  if (!st.specO) { g.fillStyle = css("--muted"); g.textAlign = "center"; g.fillText("Load a sound to see its spectrum", (padL + w) / 2, (top + bot) / 2); return; }
+  const line = (sp, color, width) => {
+    g.strokeStyle = color; g.lineWidth = width; g.beginPath(); let first = true;
+    for (let x = padL; x <= w - padR; x++) {
+      const f0 = ax.f(x - .5), f1 = ax.f(x + .5);
+      let k0 = Math.floor(f0 / fs * N_FFT), k1 = Math.max(k0, Math.floor(f1 / fs * N_FFT));
+      k0 = Math.max(1, Math.min(N_FFT / 2, k0)); k1 = Math.max(1, Math.min(N_FFT / 2, k1));
+      let m = -Infinity;
+      if (k1 === k0) { // narrower than a bin (low end): interpolate instead of stair-stepping
+        const kf = Math.max(1, Math.min(N_FFT / 2 - 1, ax.f(x) / fs * N_FFT)), i = Math.floor(kf);
+        m = sp[i] + (sp[i + 1] - sp[i]) * (kf - i);
+      } else for (let k = k0; k <= k1; k++) m = Math.max(m, sp[k]);
+      first ? g.moveTo(x, y(m)) : g.lineTo(x, y(m)); first = false;
+    }
+    g.stroke();
+  };
+  line(st.specO, css("--orig"), 1.25); if (st.specF) line(st.specF, css("--filt"), 1.5);
+}
+const waveCache = { o: null, f: null };
+function waveImage(chs, w) {
+  // min/max per pixel column, per channel
+  return chs.map((c) => { const mn = new Float32Array(w), mx = new Float32Array(w); const per = c.length / w;
+    for (let x = 0; x < w; x++) { let a = 1e9, b = -1e9; const s = Math.floor(x * per), e = Math.max(s + 1, Math.floor((x + 1) * per)); for (let i = s; i < e && i < c.length; i++) { const v = c[i]; if (v < a) a = v; if (v > b) b = v; } mn[x] = a; mx[x] = b; }
+    return { mn, mx }; });
+}
+function drawWave(id, chs, which) {
+  const { g, w, h } = prep($(id));
+  g.fillStyle = css("--bg"); g.fillRect(0, 0, w, h);
+  if (!chs) return;
+  const key = which + w;
+  if (!waveCache[which] || waveCache[which].key !== key || waveCache[which].src !== chs) waveCache[which] = { key, src: chs, img: waveImage(chs, Math.floor(w)) };
+  const img = waveCache[which].img, lane = h / img.length;
+  img.forEach(({ mn, mx }, ci) => {
+    const mid = lane * ci + lane / 2, amp = lane / 2 - 2;
+    g.strokeStyle = css("--grid"); g.beginPath(); g.moveTo(0, mid + .5); g.lineTo(w, mid + .5); g.stroke();
+    g.fillStyle = which === "o" ? css("--orig") : css("--filt");
+    for (let x = 0; x < mn.length; x++) { const a = mid - mx[x] * amp, b = mid - mn[x] * amp; g.fillRect(x, a, 1, Math.max(1, b - a)); }
+  });
+  const p = position();
+  if (p != null && st.snd) { const x = p / (st.snd.len / st.snd.rate) * w; g.fillStyle = css("--play"); g.fillRect(x, 0, 1.5, h); }
+}
+function peakOf(chs) { let p = 0; for (const c of chs) for (let i = 0; i < c.length; i++) { const a = Math.abs(c[i]); if (a > p) p = a; } return p; }
+function drawWaves() {
+  drawWave("wO", st.snd && st.snd.ch, "o"); drawWave("wF", st.out, "f");
+  $("hO").classList.toggle("active", st.listen === "o"); $("hF").classList.toggle("active", st.listen === "f");
+}
+
+// ───────────────────────────── UI sync ─────────────────────────────
+const FORMULAS = { lp: "y(n) = A·x(n) + B·y(n−1)", hp: "y(n) = A·x(n) − B·y(n−1)", sh: "y(n) = x(n) + A·x(n−1) + B·y(n−1)" };
+function syncControls() {
+  for (const b of $("kind").children) b.classList.toggle("on", b.dataset.k === st.kind);
+  $("formula").textContent = FORMULAS[st.kind];
+  $("aR").value = st.A; $("bR").value = st.B;
+  if (document.activeElement !== $("aN")) $("aN").value = +st.A.toFixed(4);
+  if (document.activeElement !== $("bN")) $("bN").value = +st.B.toFixed(4);
+  $("m95").checked = st.m95; $("autoGain").checked = st.autoGain; $("autoGain").disabled = st.m95;
+  const { A, B } = effective();
+  const an = $("aNote"), bn = $("bNote");
+  an.className = bn.className = "note";
+  an.textContent = st.m95 && A !== st.A ? `the app uses A = ${A.toFixed(1)}` : (!st.m95 && st.autoGain && st.kind !== "sh" ? "with Auto gain, A only sets the polarity: B alone shapes the sound" : "");
+  if (st.m95 && B !== st.B) bn.textContent = `the app uses B = ${B.toFixed(1)}`;
+  else if (!st.m95 && B !== st.B) { bn.textContent = `held at ${B.toFixed(3)} to stay stable`; bn.className = "note warn"; }
+  else bn.textContent = "";
+  const t = tf(st.kind, A, B), c = (st.m95 && Math.abs(B) >= 1) ? null : cutoff(t, rate());
+  $("fcLabel").textContent = st.kind === "sh" ? "shelf midpoint (Hz)" : "−3 dB point (Hz) — type to set B";
+  $("fcN").disabled = st.kind === "sh";
+  if (document.activeElement !== $("fcN")) $("fcN").value = c ? Math.round(c.f) : "";
+}
+function syncReadout() {
+  const { A, B } = effective(), t = tf(st.kind, A, B), fs = rate(), i = st.info;
+  const g = st.m95 ? 1 : autoGainFor(t);
+  const rows = [];
+  rows.push(["Coefficients used", `A ${st.m95 ? A.toFixed(1) : fmt(A)} · B ${st.m95 ? B.toFixed(1) : fmt(B)}`]);
+  const unstable = Math.abs(B) >= 1;
+  if (!unstable && Math.max(Math.abs(dcGain(t)), Math.abs(nyqGain(t))) < 1e-9) rows.push(["", `<span class="v-bad">A = 0: the filter outputs silence</span>`]);
+  rows.push(["Gain at DC", unstable ? "unstable" : fmtDb(dcGain(t) * g)]);
+  rows.push(["Gain at Nyquist", unstable ? "unstable" : fmtDb(nyqGain(t) * g)]);
+  const c = unstable ? null : cutoff(t, fs);
+  rows.push([c ? (st.kind === "sh" ? "Shelf midpoint" : "Cutoff (−3 dB)") : "Cutoff", c ? fmtHz(c.f) : "—"]);
+  if (st.m95) {
+    const total = st.snd ? st.snd.len * st.snd.ch.length : 0;
+    const cls = i.clipped ? "v-bad" : "v-good";
+    rows.push(["Clamped samples", st.snd ? `<span class="${cls}">${i.clipped.toLocaleString()}${i.clipped ? ` (${(100 * i.clipped / total).toFixed(2)} %)` : ""}</span>` : "—"]);
+    if (i.blowup) rows.push(["", `<span class="v-bad">blows up (|B| ≥ 1)</span>`]);
+  } else {
+    rows.push(["Auto gain", st.autoGain ? `<span class="${Math.abs(dB(g)) > 0.05 ? "v-warn" : ""}">${fmtDb(g)}</span>` : "off"]);
+    rows.push(["Overflow turn-down", st.snd ? (i.norm < 1 ? `<span class="v-warn">${fmtDb(i.norm)}</span>` : `<span class="v-good">none needed</span>`) : "—"]);
+    rows.push(["Clipped samples", `<span class="v-good">0</span>`]);
+  }
+  if (st.snd) {
+    const po = peakOf(st.snd.ch), pf = st.out ? peakOf(st.out) : 0;
+    rows.push(["Peak original → filtered", `${fmtDb(po)} → ${fmtDb(pf)}`]);
+    $("pkO").textContent = `peak ${fmtDb(po)} FS`; $("pkF").textContent = `peak ${fmtDb(pf)} FS`;
+  }
+  $("readout").innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+}
+let renderTimer = 0;
+function update(rerender = true) {
+  syncControls(); drawResponse();
+  if (rerender && st.snd) {
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(() => { render(); drawResponse(); drawSpectrum(); drawWaves(); syncReadout(); }, 40);
+  }
+  syncReadout();
+}
+
+// ───────────────────────────── presets ─────────────────────────────
+const PRESETS = [
+  ["Muffle", "LP · B 0.7, A 0.3 — ≈ 2.5 kHz", "lp", 0.3, 0.7],
+  ["Muffle more", "LP · B 0.9, A 0.1 — ≈ 740 Hz (app's limit)", "lp", 0.1, 0.9],
+  ["Muffle deep", "LP · B 0.95, A 0.05 — ≈ 360 Hz", "lp", 0.05, 0.95],
+  ["Muffle deepest", "LP · B 0.99, A 0.01 — ≈ 70 Hz", "lp", 0.01, 0.99],
+  ["Brighten", "HP · B 0.5, A 0.5", "hp", 0.5, 0.5],
+  ["Warm bass", "Shelving · A 0, B 0.5", "sh", 0, 0.5],
+  ["Flat shelf", "Shelving · A −0.5, B 0.5 (A = −B)", "sh", -0.5, 0.5],
+  ["App defaults", "LP · A 0.5, B 0.5", "lp", 0.5, 0.5],
+];
+for (const [name, sub, k, a, b] of PRESETS) {
+  const bt = document.createElement("button"); bt.className = "btn"; bt.innerHTML = `${name}<small>${sub}</small>`;
+  bt.onclick = () => { st.kind = k; st.A = a; st.B = b; update(); };
+  $("presets").appendChild(bt);
+}
+
+// ───────────────────────────── controls ─────────────────────────────
+$("kind").onclick = (e) => { const k = e.target.dataset.k; if (k) { st.kind = k; update(); } };
+$("aR").oninput = () => { st.A = +$("aR").value; update(); };
+$("bR").oninput = () => { st.B = +$("bR").value; update(); };
+$("aN").oninput = () => { const v = parseFloat($("aN").value); if (Number.isFinite(v)) { st.A = v; update(); } };
+$("bN").oninput = () => { const v = parseFloat($("bN").value); if (Number.isFinite(v)) { st.B = v; update(); } };
+$("fcN").onchange = () => { const v = parseFloat($("fcN").value); if (v > 0) { st.B = +bForCutoff(v, rate()).toFixed(5); update(); } };
+$("m95").onchange = () => { st.m95 = $("m95").checked; update(); };
+$("autoGain").onchange = () => { st.autoGain = $("autoGain").checked; update(); };
+for (const el of ["aN", "bN", "fcN"]) $(el).onblur = () => syncControls();
+
+// ───────────────────────────── file loading ─────────────────────────────
+function parseWav(dv) {
+  if (dv.getUint32(0) !== 0x52494646 || dv.getUint32(8) !== 0x57415645) return null; // RIFF/WAVE
+  let p = 12, fmt = null, data = null;
+  while (p + 8 <= dv.byteLength) {
+    const id = dv.getUint32(p), sz = dv.getUint32(p + 4, true), body = p + 8;
+    if (id === 0x666d7420) { // "fmt "
+      let tag = dv.getUint16(body, true);
+      if (tag === 0xfffe && sz >= 40) tag = dv.getUint16(body + 24, true);
+      fmt = { tag, nch: dv.getUint16(body + 2, true), rate: dv.getUint32(body + 4, true), bits: dv.getUint16(body + 14, true) };
+    } else if (id === 0x64617461) data = { off: body, len: Math.min(sz, dv.byteLength - body) }; // "data"
+    p = body + sz + (sz & 1);
+  }
+  if (!fmt || !data) throw new Error("WAV without fmt/data chunk");
+  const { tag, nch, bits } = fmt, bps = bits / 8, frames = Math.floor(data.len / (bps * nch));
+  if (tag !== 1 && tag !== 3) throw new Error(`WAV format ${tag} not supported (PCM or float only)`);
+  const read = sampleReader(dv, tag === 3 ? "float" : "int", bits, true);
+  return deinterleave(dv, data.off, frames, nch, bps, read, fmt.rate, tag === 3 ? 16 : bits);
+}
+function parseAiff(dv) {
+  if (dv.getUint32(0) !== 0x464f524d) return null; // FORM
+  const form = dv.getUint32(8); if (form !== 0x41494646 && form !== 0x41494643) return null; // AIFF/AIFC
+  let p = 12, comm = null, ssnd = null;
+  while (p + 8 <= dv.byteLength) {
+    const id = dv.getUint32(p), sz = dv.getUint32(p + 4), body = p + 8;
+    if (id === 0x434f4d4d) { // COMM
+      const exp = dv.getUint16(body + 8) & 0x7fff, hi = dv.getUint32(body + 10), lo = dv.getUint32(body + 14);
+      const sign = dv.getUint16(body + 8) & 0x8000 ? -1 : 1;
+      const rate = sign * (hi * 2 ** 32 + lo) * 2 ** (exp - 16383 - 63);
+      let comp = "NONE"; if (form === 0x41494643 && sz >= 22) comp = String.fromCharCode(dv.getUint8(body + 18), dv.getUint8(body + 19), dv.getUint8(body + 20), dv.getUint8(body + 21));
+      comm = { nch: dv.getInt16(body), frames: dv.getUint32(body + 2), bits: dv.getInt16(body + 6), rate: Math.round(rate), comp };
+    } else if (id === 0x53534e44) { const off = dv.getUint32(body); ssnd = body + 8 + off; } // SSND
+    p = body + sz + (sz & 1);
+  }
+  if (!comm || ssnd == null) throw new Error("AIFF without COMM/SSND chunk");
+  const c = comm.comp.toLowerCase();
+  let kind = "int", le = false, bits = comm.bits;
+  if (c === "sowt") le = true;
+  else if (c === "fl32") { kind = "float"; bits = 32; } else if (c === "fl64") { kind = "float"; bits = 64; }
+  else if (c !== "none" && c !== "twos") throw new Error(`AIFF-C compression '${comm.comp}' not supported`);
+  const bps = Math.ceil(bits / 8), frames = Math.min(comm.frames, Math.floor((dv.byteLength - ssnd) / (bps * comm.nch)));
+  return deinterleave(dv, ssnd, frames, comm.nch, bps, sampleReader(dv, kind, bits, le, true), comm.rate, kind === "float" ? 16 : bits);
+}
+function sampleReader(dv, kind, bits, le, signed8 = false) {
+  if (kind === "float") return bits === 64 ? (o) => dv.getFloat64(o, le) : (o) => dv.getFloat32(o, le);
+  if (bits <= 8) return signed8 ? (o) => dv.getInt8(o) / 128 : (o) => (dv.getUint8(o) - 128) / 128;
+  if (bits <= 16) return (o) => dv.getInt16(o, le) / 32768;
+  if (bits <= 24) return le ? (o) => ((dv.getUint8(o) | dv.getUint8(o + 1) << 8 | dv.getInt8(o + 2) << 16)) / 8388608
+                            : (o) => ((dv.getInt8(o) << 16 | dv.getUint8(o + 1) << 8 | dv.getUint8(o + 2))) / 8388608;
+  return (o) => dv.getInt32(o, le) / 2147483648;
+}
+function deinterleave(dv, off, frames, nch, bps, read, rate, bits) {
+  const ch = Array.from({ length: nch }, () => new Float32Array(frames));
+  for (let f = 0, o = off; f < frames; f++) for (let c = 0; c < nch; c++, o += bps) ch[c][f] = read(o);
+  return { rate, bits: Math.min(Math.max(bits <= 8 ? 8 : bits <= 16 ? 16 : 24, 8), 24), ch, len: frames };
+}
+async function loadArrayBuffer(buf, name) {
+  const dv = new DataView(buf);
+  let snd = null;
+  try { snd = parseWav(dv) || parseAiff(dv); } catch (e) { console.warn(e); }
+  if (!snd) { // anything else the browser can decode (MP3, …) — treated as 16-bit
+    const ab = await ensureCtx().decodeAudioData(buf.slice(0));
+    snd = { rate: ab.sampleRate, bits: 16, ch: Array.from({ length: ab.numberOfChannels }, (_, i) => ab.getChannelData(i)), len: ab.length };
+  }
+  if (!snd.len) throw new Error("the file holds no samples");
+  snd.name = name; stopPlay(); st.snd = snd; st.out = null;
+  st.specO = spectrum(snd.ch, snd.rate);
+  origBuffer = toBuffer(snd.ch, snd.rate);
+  $("fileinfo").innerHTML = `— <b>${escapeHtml(name)}</b> · ${snd.ch.length === 1 ? "mono" : snd.ch.length === 2 ? "stereo" : snd.ch.length + " ch"} · ${snd.rate} Hz · ${snd.bits}-bit · ${(snd.len / snd.rate).toFixed(2)} s`;
+  $("play").disabled = false; $("export").disabled = false;
+  render(); update(false); drawSpectrum(); drawWaves();
+}
+const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function loadFile(f) { try { await loadArrayBuffer(await f.arrayBuffer(), f.name); } catch (e) { alert(`Could not read ${f.name}: ${e.message}`); } }
+$("drop").onclick = () => $("file").click();
+$("drop").onkeydown = (e) => { if (e.key === "Enter") $("file").click(); };
+$("file").onchange = () => { if ($("file").files[0]) loadFile($("file").files[0]); };
+for (const ev of ["dragenter", "dragover"]) document.addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) document.addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); });
+document.addEventListener("drop", (e) => { const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+
+// ───────────────────────────── playback ─────────────────────────────
+let ctx = null, master = null, gO = null, gF = null, origBuffer = null, filtBuffer = null, srcO = null, srcF = null, t0 = 0, off0 = 0;
+function ensureCtx() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = +$("vol").value; master.connect(ctx.destination);
+    gO = ctx.createGain(); gF = ctx.createGain(); gO.connect(master); gF.connect(master); setListenGains(true);
+  }
+  return ctx;
+}
+function toBuffer(chs, fs) {
+  const c = ensureCtx(), b = c.createBuffer(chs.length, chs[0].length, fs);
+  chs.forEach((d, i) => b.copyToChannel(d, i)); return b;
+}
+const dur = () => (st.snd ? st.snd.len / st.snd.rate : 0);
+function position() {
+  if (!st.snd) return null;
+  if (!st.playing) return off0;
+  const p = off0 + Math.max(0, ctx.currentTime - t0);   // sources start at t0, a few ms ahead
+  return st.loop ? ((p % dur()) + dur()) % dur() : Math.min(p, dur());
+}
+function makeSrc(buf, gain) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = st.loop; s.connect(gain); return s; }
+function startPlay(from = off0) {
+  if (!st.snd || !st.out) return;
+  ensureCtx(); ctx.resume();
+  stopSources();
+  if (from >= dur() - 0.01) from = 0;
+  filtBuffer = filtBuffer || toBuffer(st.out, st.snd.rate);
+  srcO = makeSrc(origBuffer, gO); srcF = makeSrc(filtBuffer, gF);
+  const when = ctx.currentTime + 0.03;
+  srcO.start(when, from); srcF.start(when, from);
+  t0 = when; off0 = from; st.playing = true;
+  srcO.onended = () => { if (st.playing && !st.loop && srcO && ctx.currentTime >= t0 + dur() - from - 0.05) { st.playing = false; off0 = 0; syncPlay(); } };
+  syncPlay(); tick();
+}
+function stopSources() { for (const s of [srcO, srcF]) if (s) { s.onended = null; try { s.stop(); } catch {} s.disconnect(); } srcO = srcF = null; }
+function stopPlay() { if (st.playing) { off0 = position(); stopSources(); st.playing = false; syncPlay(); drawWaves(); } }
+function swapFilteredBuffer() {
+  if (!st.snd || !st.out) return;
+  filtBuffer = toBuffer(st.out, st.snd.rate);
+  if (st.playing) {
+    // Re-start only the filtered voice, sample-aligned with the running original.
+    const when = Math.max(ctx.currentTime + 0.02, t0), p = off0 + (when - t0);
+    const at = st.loop ? ((p % dur()) + dur()) % dur() : p;
+    if (at >= dur()) return;
+    const old = srcF; srcF = makeSrc(filtBuffer, gF); srcF.start(when, at);
+    if (old) { try { old.stop(when); } catch {} }
+  }
+}
+function setListenGains(now) {
+  if (!ctx) return; const t = ctx.currentTime, o = st.listen === "o" ? 1 : 0;
+  for (const [g, v] of [[gO, o], [gF, 1 - o]]) { g.gain.cancelScheduledValues(t); if (now) g.gain.value = v; else { g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(v, t + 0.006); } }
+}
+function setListen(w) { st.listen = w; for (const b of $("ab").children) b.classList.toggle("on", b.dataset.s === w); setListenGains(false); drawWaves(); }
+function syncPlay() { $("play").textContent = st.playing ? "■ Stop" : "▶ Play"; }
+function tick() {
+  const p = position();
+  $("pos").textContent = st.snd ? `${p.toFixed(2)} / ${dur().toFixed(2)} s` : "";
+  drawWaves();
+  if (st.playing) requestAnimationFrame(tick);
+}
+$("play").onclick = () => (st.playing ? stopPlay() : startPlay());
+$("ab").onclick = (e) => { const s = e.target.dataset.s; if (s) setListen(s); };
+$("loop").onchange = () => { st.loop = $("loop").checked; if (st.playing) startPlay(position()); };
+$("vol").oninput = () => { if (master) master.gain.value = +$("vol").value; };
+for (const [id, which] of [["wO", "o"], ["wF", "f"]]) $(id).onclick = (e) => {
+  if (!st.snd) return; const r = $(id).getBoundingClientRect(); const at = (e.clientX - r.left) / r.width * dur();
+  setListen(which); if (st.playing) startPlay(at); else { off0 = at; tick(); }
+};
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" && e.target.type !== "checkbox" && e.target.type !== "range") return;
+  if (e.code === "Space") { e.preventDefault(); if (st.snd) $("play").click(); }
+  else if (e.key === "s" || e.key === "S") setListen(st.listen === "o" ? "f" : "o");
+  else if (e.key === "l" || e.key === "L") { $("loop").checked = !$("loop").checked; $("loop").onchange(); }
+});
+
+// ───────────────────────────── export ─────────────────────────────
+$("export").onclick = () => {
+  if (!st.out) return;
+  const chs = st.out, n = chs[0].length, nc = chs.length, bits = st.snd.bits > 16 ? 24 : 16, bps = bits / 8;
+  const buf = new ArrayBuffer(44 + n * nc * bps), dv = new DataView(buf);
+  const w4 = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+  w4(0, "RIFF"); dv.setUint32(4, 36 + n * nc * bps, true); w4(8, "WAVE"); w4(12, "fmt "); dv.setUint32(16, 16, true);
+  dv.setUint16(20, 1, true); dv.setUint16(22, nc, true); dv.setUint32(24, st.snd.rate, true); dv.setUint32(28, st.snd.rate * nc * bps, true);
+  dv.setUint16(32, nc * bps, true); dv.setUint16(34, bits, true); w4(36, "data"); dv.setUint32(40, n * nc * bps, true);
+  const full = 2 ** (bits - 1);
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < nc; c++, o += bps) {
+    const v = Math.max(-full, Math.min(full - 1, Math.round(chs[c][i] * full)));
+    if (bits === 16) dv.setInt16(o, v, true); else { dv.setUint8(o, v & 255); dv.setUint8(o + 1, (v >> 8) & 255); dv.setInt8(o + 2, v >> 16); }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  const base = st.snd.name.replace(/\.[^.]+$/, "");
+  a.download = `${base} — ${{ lp: "LowPass", hp: "HighPass", sh: "Shelving" }[st.kind]} A${st.A} B${st.B}${st.m95 ? " 1995" : ""}.wav`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+// ───────────────────────────── boot ─────────────────────────────
+addEventListener("resize", () => { drawResponse(); drawSpectrum(); drawWaves(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawResponse(); drawSpectrum(); drawWaves(); });
+update(false); drawSpectrum(); drawWaves();
+// ?src=<url> loads a file when the page is served over http (handy for testing).
+const src = new URLSearchParams(location.search).get("src");
+if (src) fetch(src).then((r) => r.arrayBuffer()).then((b) => loadArrayBuffer(b, decodeURIComponent(src.split("/").pop()))).catch((e) => console.warn(e));
+</script>
+</body>
+</html>
