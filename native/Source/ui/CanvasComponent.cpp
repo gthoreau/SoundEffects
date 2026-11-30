@@ -118,7 +118,7 @@ void CanvasComponent::placeNew (WindowComponent& wc, int indexAmongNew)
     if (w != nullptr)
     {
         if (w->tint < 0) w->tint = pickTint();
-        wc.setTint (os8::themeColourFor (w));
+        wc.setTint (soundColour (*w));
     }
 
     // If the engine's Window has no placement yet, cascade it from the origin.
@@ -213,7 +213,7 @@ void CanvasComponent::refresh()
         auto* ew = engine.windowById (w->windowId());
         w->setSlotNumber (ew != nullptr && ew->slot >= 0 ? ew->slot + 1 : 0);
         if (ew != nullptr && ew->tint >= 0)
-            w->setTint (os8::themeColourFor (ew));
+            w->setTint (soundColour (*ew));
         w->refresh();
     }
 
@@ -292,11 +292,20 @@ void CanvasComponent::performMapped (const se::MapCommand& c)
 void CanvasComponent::selectionChanged()
 {
     for (auto& w : windows)
+    {
         w->setSelection (w->windowId() == selection.primary(),
                          selection.isGroup() && selection.contains (w->windowId()));
+        if (auto* ew = engine.windowById (w->windowId()); ew != nullptr && ew->tint >= 0)
+            w->setTint (soundColour (*ew));
+    }
 
     updateBackground();
     if (onSelectionChanged) onSelectionChanged();
+}
+
+juce::Colour CanvasComponent::soundColour (const se::Window& w) const
+{
+    return os8::soundColourFor (&w, selection.isGroup() && ! selection.contains (w.id));
 }
 
 void CanvasComponent::focusWindow (uint64_t id)

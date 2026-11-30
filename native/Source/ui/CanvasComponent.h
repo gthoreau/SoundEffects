@@ -282,6 +282,8 @@ private:
         selection change and on every refresh tick). */
     juce::Colour background { 0xffffffff };
     void updateBackground();
+    /** The colour a Window wears: white outside a multi-selection (os8::soundColourFor). */
+    juce::Colour soundColour (const se::Window& w) const;
 
     bool mosaicEnabled = true;
     int  lastTint = -1;          // so two windows running never get the same coat

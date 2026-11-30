@@ -67,6 +67,8 @@ public:
         strips here. */
     void setSelected (bool shouldBeSelected);
     bool isSelected() const noexcept { return selected; }
+    /** A multi-selection exists and this Sound is outside it: the strip wears white. */
+    void setOutsideGroup (bool outside);
 
     /** Clicked anywhere — the panel asks the canvas to focus this Window. */
     std::function<void (uint64_t)> onFocusRequested;
@@ -151,6 +153,7 @@ private:
     bool  lastMuted = false, lastSoloed = false, lastSilenced = false;
     bool  soloFilter = false;     // is ANY channel soloed? (then silence may not be ours)
     bool  selected = false;
+    bool  outsideGroup = false;
     bool  pressInDragArea = false;
     bool  draggingStrip = false;
     bool  forcedHover = false;

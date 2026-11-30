@@ -153,6 +153,12 @@ bool colorThemeShown();
 juce::Colour themeColourFor (const se::Window* window);
 juce::Colour themeColourFor (const se::Window* window, bool themeShown);
 
+/** What a Sound's Window and Mixer strip wear (0.7.0, `1536:10340`): white while a
+    multi-selection exists and the Sound is outside it, theme shown or hidden; else
+    themeColourFor. The Effects header, Keyboard palette and MIDI pads keep
+    themeColourFor. */
+juce::Colour soundColourFor (const se::Window* window, bool outsideGroup);
+
 /** The canvas background: the selected Sound's theme colour while Color Theme is
     shown; macos8-lavender with no Sound selected or the theme hidden. */
 juce::Colour canvasColourFor (const se::Window* selected);

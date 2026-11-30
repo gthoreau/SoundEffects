@@ -161,7 +161,14 @@ juce::Colour MixerStrip::themeFill() const
 {
     // Through the one access point: macos8-gray with the Color Theme hidden, and
     // Placeholder-gray-100 (the design's own untinted strip) for no theme.
-    return os8::themeColourFor (window());
+    return os8::soundColourFor (window(), outsideGroup);
+}
+
+void MixerStrip::setOutsideGroup (bool outside)
+{
+    if (outsideGroup == outside) return;
+    outsideGroup = outside;
+    repaint();
 }
 
 bool MixerStrip::muted() const
@@ -628,6 +635,7 @@ void MixerComponent::setSelectedWindows (const std::vector<uint64_t>& ids)
         const bool now = isSelectedWindow (s->windowId());
         changed = changed || now != s->isSelected();
         s->setSelected (now);
+        s->setOutsideGroup (ids.size() > 1 && ! now);   // the canvas sends members only
     }
     if (changed) layoutRows();   // an Active strip is 2 px taller: the rows below move down
 }

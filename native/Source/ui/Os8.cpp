@@ -153,6 +153,11 @@ juce::Colour themeColourFor (const se::Window* window)
     return themeColourFor (window, colorThemeShown());
 }
 
+juce::Colour soundColourFor (const se::Window* window, bool outsideGroup)
+{
+    return outsideGroup ? colour::white : themeColourFor (window);
+}
+
 juce::Colour canvasColourFor (const se::Window* selected, bool themeShown)
 {
     // With no Sound selected the canvas is macos8-lavender, theme shown or hidden
