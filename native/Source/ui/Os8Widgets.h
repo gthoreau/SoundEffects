@@ -298,10 +298,6 @@ public:
     void setUnder (juce::Colour);
     /** Where the tick goes, as a slider value; pan defaults to the range's middle. */
     void setMarkerValue (double);
-    /** Plain trough: no centre tick and no off-centre bar (the Balance slider while
-        it shows the stereo width, 0.8.0). */
-    void setPlain (bool);
-
     /** Called on every press BEFORE the slider handles it, so a modifier can change
         what the press will do (⌥ on Balance: the width). */
     std::function<void (const juce::MouseEvent&)> onPress;
@@ -314,7 +310,6 @@ public:
 
 private:
     float positionOf (double value);
-    bool plain = false;
 
     os8::SliderKind kind;
     os8::SliderLook look;

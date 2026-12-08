@@ -562,7 +562,6 @@ void Os8Slider::setLevels (float l, float r)
 void Os8Slider::setMuted (bool m)            { look.muted = m; repaint(); }
 void Os8Slider::setUnder (juce::Colour c)    { look.under = c; repaint(); }
 void Os8Slider::setMarkerValue (double v)    { markerValue = v; repaint(); }
-void Os8Slider::setPlain (bool p)             { if (p != plain) { plain = p; repaint(); } }
 
 void Os8Slider::mouseDown (const juce::MouseEvent& e)
 {
@@ -590,9 +589,9 @@ void Os8Slider::paint (juce::Graphics& g)
 
     const double mid = (getMinimum() + getMaximum()) * 0.5;
     const double tick = std::isnan (markerValue) ? (kind == os8::SliderKind::volume ? -1.0 : mid) : markerValue;
-    l.markerX = tick < getMinimum() || plain ? -1.0f
-                                             : std::round (positionOf (tick) + (float) os8::kThumbWidth * 0.5f) - 0.5f;
-    if (kind == os8::SliderKind::pan && ! plain)
+    l.markerX = tick < getMinimum() ? -1.0f
+                                    : std::round (positionOf (tick) + (float) os8::kThumbWidth * 0.5f) - 0.5f;
+    if (kind == os8::SliderKind::pan)
         l.centreX = positionOf (mid) + (float) os8::kThumbWidth * 0.5f;
 
     os8::paintSlider (g, getLocalBounds().withHeight (os8::kSliderHeight), kind, l);
