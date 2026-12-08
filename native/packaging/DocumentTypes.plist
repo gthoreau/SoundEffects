@@ -10,14 +10,17 @@
 
      A canvas is a container of 8-bit audio, so public.data is the honest parent:
      public.audio would invite QuickLook and the audio apps to try to play it, and
-     they cannot. There is no icon key because the app has no icon file yet; the
-     Finder falls back to the generic document icon, which is the truth. -->
+     they cannot. The icon (0.8.0) is SefxDocument.icns in the app's Resources,
+     named twice: CFBundleTypeIconFile for the app's claim, UTTypeIconFile for the
+     type itself (what recent macOS reads). -->
 
 <key>CFBundleDocumentTypes</key>
 <array>
   <dict>
     <key>CFBundleTypeName</key>
     <string>SoundEffects Canvas</string>
+    <key>CFBundleTypeIconFile</key>
+    <string>SefxDocument</string>
     <key>CFBundleTypeRole</key>
     <string>Editor</string>
     <key>LSHandlerRank</key>
@@ -35,6 +38,8 @@
     <string>com.SoundEffects.canvas</string>
     <key>UTTypeDescription</key>
     <string>SoundEffects Canvas</string>
+    <key>UTTypeIconFile</key>
+    <string>SefxDocument</string>
     <key>UTTypeConformsTo</key>
     <array>
       <string>public.data</string>

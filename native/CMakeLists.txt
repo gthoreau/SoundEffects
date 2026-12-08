@@ -173,10 +173,35 @@ if(APPLE)
     string(SUBSTRING "${_se_plist_text}" 0 ${_se_close} _se_head)
     string(SUBSTRING "${_se_plist_text}" ${_se_close} -1 _se_tail)
 
+    # The app icon (0.8.0): JUCE leaves CFBundleIconFile empty when no ICON_BIG is
+    # given, and ICON_BIG would put the icon in the VST3 and AU too. Fill the key
+    # here, for the standalone alone; the .icns is copied in below.
+    string(REGEX REPLACE "(<key>CFBundleIconFile</key>[ \t\r\n]*)<string></string>"
+           "\\1<string>AppIcon</string>" _se_head "${_se_head}")
+    if(NOT _se_head MATCHES "<string>AppIcon</string>")
+        message(FATAL_ERROR "JUCE's generated Info.plist has no empty CFBundleIconFile to fill: ${_se_juce_plist}")
+    endif()
+
     set(_se_plist_out "${CMAKE_CURRENT_BINARY_DIR}/SoundEffects_Standalone_Info.plist")
     file(WRITE "${_se_plist_out}" "${_se_head}${_se_doc_types}${_se_tail}")
     set_target_properties(SoundEffects_Standalone PROPERTIES
         MACOSX_BUNDLE_INFO_PLIST "${_se_plist_out}")
+endif()
+
+# --- icons (0.8.0) --------------------------------------------------------------
+# The app's and the .sefx's icons, drawn in Figma (page "Icons" 1561:7937) and built
+# into .icns with iconutil from the .iconset folders beside them (Resources/icons).
+# Standalone only: hosts show no icon for a VST3 or an AU, and a plug-in owns no
+# document type. The plist keys are AppIcon (above) and SefxDocument
+# (packaging/DocumentTypes.plist).
+if(APPLE)
+    add_custom_command(TARGET SoundEffects_Standalone POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_LIST_DIR}/Resources/icons/AppIcon.icns"
+                "${CMAKE_CURRENT_LIST_DIR}/Resources/icons/SefxDocument.icns"
+                "$<TARGET_BUNDLE_CONTENT_DIR:SoundEffects_Standalone>/Resources"
+        COMMENT "Copying the icons into the Standalone bundle"
+        VERBATIM)
 endif()
 
 # --- the User Manual (0.8.0) -------------------------------------------------------
