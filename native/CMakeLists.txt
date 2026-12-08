@@ -120,7 +120,7 @@ juce_add_binary_data(SoundEffectsData SOURCES
 
 # The standalone folds its title bar into the app's top bar; that needs AppKit.
 if(APPLE)
-    target_sources(SoundEffects PRIVATE Source/ui/MacWindowChrome.mm)
+    target_sources(SoundEffects PRIVATE Source/ui/MacWindowChrome.mm Source/ui/MacFolderIcon.mm)
 endif()
 
 # JUCE_COREGRAPHICS_RENDER_WITH_MULTIPLE_PAINT_CALLS: draw through JUCE's Metal-layer
@@ -193,12 +193,14 @@ endif()
 # into .icns with iconutil from the .iconset folders beside them (Resources/icons).
 # Standalone only: hosts show no icon for a VST3 or an AU, and a plug-in owns no
 # document type. The plist keys are AppIcon (above) and SefxDocument
-# (packaging/DocumentTypes.plist).
+# (packaging/DocumentTypes.plist); ProjectFolder is set on each project folder the
+# app saves (ui/MacFolderIcon.mm).
 if(APPLE)
     add_custom_command(TARGET SoundEffects_Standalone POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${CMAKE_CURRENT_LIST_DIR}/Resources/icons/AppIcon.icns"
                 "${CMAKE_CURRENT_LIST_DIR}/Resources/icons/SefxDocument.icns"
+                "${CMAKE_CURRENT_LIST_DIR}/Resources/icons/ProjectFolder.icns"
                 "$<TARGET_BUNDLE_CONTENT_DIR:SoundEffects_Standalone>/Resources"
         COMMENT "Copying the icons into the Standalone bundle"
         VERBATIM)

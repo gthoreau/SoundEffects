@@ -115,6 +115,7 @@ for b in "$STAGE/$APP_NAME" "$STAGE/$PLUGINS/SoundEffects.vst3" "$STAGE/$PLUGINS
 done
 # The icons (0.8.0), likewise copied by CMake only when the app is rebuilt.
 cp "$NATIVE_DIR/Resources/icons/AppIcon.icns" "$NATIVE_DIR/Resources/icons/SefxDocument.icns" \
+   "$NATIVE_DIR/Resources/icons/ProjectFolder.icns" \
    "$STAGE/$APP_NAME/Contents/Resources/"
 
 echo "==> signing ad-hoc"

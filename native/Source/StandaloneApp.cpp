@@ -45,6 +45,7 @@
 #include "ui/EditPopups.h"
 #include "ui/FilePopups.h"
 #include "ui/TapePopups.h"
+#include "ui/MacFolderIcon.h"
 #include "ui/MacWindowChrome.h"
 #include "ui/Os8Alert.h"
 #include "ui/Os8Gallery.h"
@@ -421,7 +422,10 @@ private:
 
         if (se::writeProject (dir.getFullPathName().toStdString(), name.toStdString(),
                               processor().captureState(), err))
+        {
+            os8::folderIcon::applyProjectIcon (dir);   // a plain folder: no plist can (0.8.0)
             setCanvasFile (dir.getChildFile (name + se::kEngineStateFileSuffix));
+        }
         else
             showFailure ("Couldn't save the canvas", err);
     }
