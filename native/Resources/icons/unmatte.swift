@@ -11,8 +11,12 @@
 // corners through pixels of that grey becomes transparent; the pixels bordering it
 // (the anti-aliased edge of the black outline) get the least opacity that explains
 // them over #F5F5F5 ("colour to alpha"). Everything inside the outline stays as
-// drawn, light colours included. Run it on every fresh export, BEFORE
-// clip-to-grid.swift for AppIcon.
+// drawn, light colours included. Run it on all three icons after every export.
+//
+// AppIcon needs nothing more: its body is Apple's own shape (824 px at 100 px,
+// radius 185.4, corner smoothing 60 %, as the template's "Forme de base"), which is
+// the mask macOS 26 cuts every app icon with, so it is not put in a plate and the
+// black outline follows the system's edge.
 
 import AppKit
 
