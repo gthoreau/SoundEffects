@@ -37,8 +37,10 @@ float lerp (float a, float b, float t) noexcept { return a + (b - a) * t; }
 constexpr int kContentY = 2, kContentH = 42;
 constexpr int kNameX = 26, kNameY = 6, kNameW = 203;
 constexpr int kMuteX = 234, kSoloX = 250, kBoxY = 7;
-constexpr int kLX = 26, kRX = 99, kLRY = 25;
-constexpr int kPanX = 34, kPanW = 63, kVolumeX = 118, kVolumeW = 142, kSliderY = 21;
+// 0.8.0: the R cell is 18 wide (it reads "100" in width mode), so Balance moves 2 px
+// right and the fader starts 7 px later, 7 px shorter.
+constexpr int kLX = 26, kRX = 103, kRW = 18, kLRY = 25;
+constexpr int kPanX = 36, kPanW = 63, kVolumeX = 125, kVolumeW = 135, kSliderY = 21;
 const juce::Rectangle<float> kNumberBox { 2.0f, 18.5f, 13.0f, 9.0f };
 
 const Colour kBevelDark { 0xff808080 };   // the strip's and the bar's lower-right bevel
@@ -352,7 +354,7 @@ void MixerStrip::paint (Graphics& g)
                    Rectangle<float> ((float) kNameX, (float) kNameY, (float) kNameW, 12.0f) + in.toFloat());
 
     os8::drawText (g, "L", os8::TextStyle::smallLabel, Rectangle<float> ((float) kLX, (float) kLRY, 6.0f, 10.0f) + in.toFloat());
-    os8::drawText (g, "R", os8::TextStyle::smallLabel, Rectangle<float> ((float) kRX, (float) kLRY, 7.0f, 10.0f) + in.toFloat());
+    os8::drawText (g, "R", os8::TextStyle::smallLabel, Rectangle<float> ((float) kRX, (float) kLRY, (float) kRW, 10.0f) + in.toFloat());
 
     os8::paintTitleBarBox (g, muteBox().getPosition(), lastMuted,  os8::TitleBox::mute);
     os8::paintTitleBarBox (g, soloBox().getPosition(), lastSoloed, os8::TitleBox::solo);
