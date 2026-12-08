@@ -111,6 +111,10 @@ const std::vector<Spec>& table()
         { focusSlot1 + 7,    "Sound in Slot 8",      "Canvas", { key ('8') } },
         { focusSlot1 + 8,    "Sound in Slot 9",      "Canvas", { key ('9') } },
         { focusSlot10,       "Sound in Slot 10",     "Canvas", { key ('0') } },
+
+        // --- Help (0.8.0, 1665:14068) ------------------------------------------------------
+        { userManual,        "User Manual",          "Help", {} },
+        { githubRepository,  "Github Repository",    "Help", {} },
     };
     return rows;
 }

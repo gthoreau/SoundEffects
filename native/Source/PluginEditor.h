@@ -156,6 +156,9 @@ private:
     /** Is the user typing into a text field? Single-key shortcuts stand down then. */
     static bool isTyping();
     juce::PopupMenu canvasMenu();
+    /** Help ▸ User Manual: the HTML manual copied into this bundle's Resources/Manual
+        at build time, opened in the default browser (offline, this version's). */
+    void openUserManual();
     /** The 24 colour themes for the selected Sound (Sound ▸ Color, and ⌘T). */
     juce::PopupMenu colourMenu();
     /** Sound ▸ "Color: [name]" with its dot and the colourMenu() submenu. */

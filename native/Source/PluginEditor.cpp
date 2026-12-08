@@ -339,6 +339,9 @@ void SoundEffectsAudioProcessorEditor::getCommandInfo (juce::CommandID id, juce:
         case cmd::zoom100:       active = true; break;
         case cmd::zoomToFit:     active = canvas.hasWindows(); break;
 
+        // Help (0.8.0): always there, whatever is on the canvas.
+        case cmd::userManual: case cmd::githubRepository: active = true; break;
+
         // Undo is always inactive (that's the joke). Everything else here is a
         // command whose feature lands in a later step: listed, greyed.
         default:                 active = false; break;
@@ -352,6 +355,13 @@ bool SoundEffectsAudioProcessorEditor::perform (const InvocationInfo& info)
     auto* w = targetWindow();
     const auto act = [w] (WindowComponent::Action a) { return w != nullptr && w->perform (a); };
     auto* engineWindow = processorRef.engine().windowById (canvas.selectedWindowId());
+
+    if (info.commandID == cmd::userManual) { openUserManual(); return true; }
+    if (info.commandID == cmd::githubRepository)
+    {
+        juce::URL ("https://github.com/gthoreau/SoundEffects").launchInDefaultBrowser();
+        return true;
+    }
 
     // Keys 1..0: focus the sound in that mixer slot — its Window on the canvas,
     // which selects its strip in the mixer too.
@@ -473,7 +483,7 @@ bool SoundEffectsAudioProcessorEditor::perform (const InvocationInfo& info)
 
 juce::StringArray SoundEffectsAudioProcessorEditor::getMenuBarNames()
 {
-    return { "File", "Edit", "Selection", "Sound", "Canvas" };
+    return { "File", "Edit", "Selection", "Sound", "Canvas", "Help" };
 }
 
 juce::PopupMenu SoundEffectsAudioProcessorEditor::getMenuForIndex (int index, const juce::String&)
@@ -560,9 +570,26 @@ juce::PopupMenu SoundEffectsAudioProcessorEditor::getMenuForIndex (int index, co
         case 4:
             return canvasMenu();
 
+        case 5:   // Help (1665:14068)
+            add ({ cmd::userManual, cmd::githubRepository });
+            break;
+
         default: break;
     }
     return m;
+}
+
+void SoundEffectsAudioProcessorEditor::openUserManual()
+{
+    // The code's own bundle, whichever it is: <x>.app, .vst3 or .component, all laid
+    // out as Contents/MacOS/<binary> beside Contents/Resources. (currentExecutableFile
+    // is this code's file even inside a host, where currentApplicationFile is the host.)
+    const auto binary = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+    const auto manual = binary.getParentDirectory().getParentDirectory()
+                              .getChildFile ("Resources").getChildFile ("Manual").getChildFile ("index.html");
+    if (! manual.existsAsFile() || ! manual.startAsProcess())
+        os8alert::tell (*this, "Couldn't open the User Manual",
+                        "It is missing from this copy of SoundEffects. It is also on the Github repository.");
 }
 
 void SoundEffectsAudioProcessorEditor::menuBarActivated (bool isActive)

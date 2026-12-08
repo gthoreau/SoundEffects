@@ -179,6 +179,23 @@ if(APPLE)
         MACOSX_BUNDLE_INFO_PLIST "${_se_plist_out}")
 endif()
 
+# --- the User Manual (0.8.0) -------------------------------------------------------
+# Help > User Manual opens docs/manual/index.html from the code's own bundle, so each
+# bundle carries a copy in Contents/Resources/Manual: offline, and always the manual
+# of the version installed. Copied after each build of the bundle (before the VST3 is
+# re-sealed below: POST_BUILD commands run in the order they are added). A change to
+# the manual alone does not rebuild a bundle: package.sh copies it again anyway.
+if(APPLE)
+    foreach(_se_fmt Standalone VST3 AU)
+        add_custom_command(TARGET SoundEffects_${_se_fmt} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E remove_directory "$<TARGET_BUNDLE_CONTENT_DIR:SoundEffects_${_se_fmt}>/Resources/Manual"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_LIST_DIR}/../docs/manual"
+                    "$<TARGET_BUNDLE_CONTENT_DIR:SoundEffects_${_se_fmt}>/Resources/Manual"
+            COMMENT "Copying the User Manual into the ${_se_fmt} bundle"
+            VERBATIM)
+    endforeach()
+endif()
+
 # --- re-seal the VST3 ---------------------------------------------------------
 # JUCE ad-hoc signs the VST3 bundle, and only THEN runs juce_vst3_helper to write
 # Contents/Resources/moduleinfo.json inside it. The seal was made before that file

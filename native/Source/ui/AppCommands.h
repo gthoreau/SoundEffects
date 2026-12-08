@@ -42,6 +42,9 @@ enum : juce::CommandID
 
     // Canvas: the sound list. Keys 1..9, 0 focus mixer slots 1..10 (and their Window).
     focusSlot1 = 0x5f20, focusSlot10 = focusSlot1 + 9,
+
+    // Help (0.8.0)
+    userManual = 0x5f40, githubRepository,
 };
 
 /** The slot a focusSlot command focuses, 0-based, or -1 for any other command. */

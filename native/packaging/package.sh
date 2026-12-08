@@ -104,6 +104,16 @@ them the first time, see "Installing" in the README:
 https://github.com/gthoreau/SoundEffects#installing
 NOTE
 
+# The User Manual (Help > User Manual, 0.8.0): the build copies it into each bundle,
+# but only when that bundle is rebuilt. Copy it again here so a release always
+# carries the manual as it is now, then sign.
+MANUAL_SRC="$(cd "$NATIVE_DIR/../docs/manual" && pwd)"
+for b in "$STAGE/$APP_NAME" "$STAGE/$PLUGINS/SoundEffects.vst3" "$STAGE/$PLUGINS/SoundEffects.component"; do
+    rm -rf "$b/Contents/Resources/Manual"
+    mkdir -p "$b/Contents/Resources"
+    cp -R "$MANUAL_SRC" "$b/Contents/Resources/Manual"
+done
+
 echo "==> signing ad-hoc"
 for b in "$STAGE/$APP_NAME" "$STAGE/$PLUGINS/SoundEffects.vst3" "$STAGE/$PLUGINS/SoundEffects.component"; do
     codesign --force --deep --sign - --timestamp=none "$b"
