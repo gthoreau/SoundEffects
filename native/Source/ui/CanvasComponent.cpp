@@ -169,6 +169,9 @@ void CanvasComponent::refresh()
                 land (getScreenBounds().contains (juce::Desktop::getMousePosition()));
         };
         wc->onSelected = [this] (uint64_t wid) { selectWindow (wid); };
+        // Free Canvas: a press anywhere on a Window brings it to the front (0.8.0). Not
+        // its keyboard focus: the press decides that (a field clicked keeps it, M takes none).
+        wc->onPressed = [this, raw] (uint64_t) { if (! mosaicEnabled) raw->toFront (false); };
         wc->onShared = [this] (uint64_t wid, const WindowComponent::SharedPress& p) { share (wid, p); };
         wc->shareTargets = [this] (uint64_t wid) { return shareTargets (wid); };
         wc->onSourceRequested = [this] (uint64_t wid) { if (onSourceRequested) onSourceRequested (wid); };

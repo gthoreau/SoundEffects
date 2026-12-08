@@ -70,7 +70,7 @@ The 0.7.0, 0.6.1, 0.6.0, 0.5.0 and 0.4.0 indexes still hold for everything else.
 - [x] 0.1 Branch `v0.8.0-dev`, `specs_v0-8-0.md`, this plan with the decisions agreed
 
 ### 1. Sound selection
-- [ ] 1.1 **Window**: M doesn't select; every other press selects, child components included; Free Canvas: any press raises
+- [x] 1.1 **Window**: M doesn't select; every other press selects, child components included; Free Canvas: any press raises
 - [ ] 1.2 **Strip**: Volume, Balance and M don't select or pan; every other press selects and reveals; Free Canvas: any press raises
 
 ### 2. Mixer
@@ -102,3 +102,4 @@ None open. Answered 2026-12-08 and moved into Decisions: S selects (only M, Volu
 One line per finished sub-step: date · sub-step · what was verified · commit.
 
 - 2026-12-08 · 0.1 · Read the Specs block `998:20646` ("To-do v.0.8.0") and its nodes with `use_figma` (strip `870:16438`, readouts `1665:14054`, menu bar `700:14311`, Help `1665:14068`, icons `1561:7937`: all three icons drawn, export settings in place). Located the Window and strip press handlers, balance in the engine / state / export, the menus and the plist splice; found JUCE's ⌥-click reset on Balance (to turn off) and that the project folder needs a custom folder icon. `specs_v0-8-0.md` snapshot; this plan; two questions answered by the author (S selects; manual bundled). Branch `v0.8.0-dev`. · (this commit)
+- 2026-12-08 · 1.1 · `WindowComponent::onPressed`, fired by every press on a Window and on its controls (`ChildClicks`), before anything else; the canvas raises the Window with `toFront (false)` when Free Canvas is on (no keyboard focus: the press decides that). `mouseDown` skips `grabKeyboardFocus` and `onSelected` on the M box; S, the controls (already through `ChildClicks`) and the rest still select. Drive-tested in the dev build, two Sounds: grid, M on the unselected Drums → muted, Jean-Paul Sartre stays selected; Free Canvas with Drums dragged over Jean-Paul Sartre: a click on JPS's visible waveform raises and selects it; M on Drums → Drums raised and muted, JPS still selected (canvas colour, title bar, Effects header); Stop on Drums → raised and selected; Source on JPS → raised and selected (its popup cancelled). Grid restored afterwards; JPS's caret was moved by the test click. Tests pass (fixtures 215, engine, state); standalone builds. Waiting for the author to try it. · (this commit)

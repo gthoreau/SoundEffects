@@ -171,6 +171,9 @@ public:
         focus on purpose: focus moves away the moment a side panel is used, and the
         thing a panel acts on must not evaporate under it. */
     std::function<void (uint64_t)> onSelected;
+    /** Any press on this Window, its controls included, the ones that do not select it
+        (M) too: in Free Canvas the canvas brings it to the front (0.8.0). */
+    std::function<void (uint64_t)> onPressed;
     /** Size changed (user grip drag, or a track added/removed) — relayout the canvas. */
     std::function<void()> onGeometryChanged;
     /** The grip drag changed the width this window asks for. In the grid that is a
@@ -420,7 +423,11 @@ private:
     struct ChildClicks : juce::MouseListener
     {
         explicit ChildClicks (WindowComponent& o) : owner (o) {}
-        void mouseDown (const juce::MouseEvent&) override { if (owner.onSelected) owner.onSelected (owner.id); }
+        void mouseDown (const juce::MouseEvent&) override
+        {
+            if (owner.onPressed) owner.onPressed (owner.id);
+            if (owner.onSelected) owner.onSelected (owner.id);
+        }
         WindowComponent& owner;
     };
     ChildClicks childClicks { *this };

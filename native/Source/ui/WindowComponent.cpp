@@ -1480,11 +1480,19 @@ void WindowComponent::mouseDown (const juce::MouseEvent& e)
 {
     draggingTitle = false; selecting = false; resizingWindow = false; overviewDragging = false;
     trackDrag = TrackDrag::none; pressedZoomButton = -1; pressedTitleBox = -1;
-    grabKeyboardFocus();
-    if (onSelected) onSelected (id);
+    if (onPressed) onPressed (id);
+    const auto p = e.getPosition();
+
+    // M is not a selection click (0.8.0): it mutes this Sound and leaves the selection,
+    // and the keyboard, where they were. Every other press selects.
+    const bool onMute = muteBox().expanded (1).contains (p);
+    if (! onMute)
+    {
+        grabKeyboardFocus();
+        if (onSelected) onSelected (id);
+    }
     auto* d = doc();
     if (d == nullptr) return;
-    const auto p = e.getPosition();
     const size_t maxSize = d->maxTrackSize();
     const int n = d->numTracks();
 
