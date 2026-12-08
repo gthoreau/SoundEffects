@@ -119,7 +119,12 @@ MixerStrip::MixerStrip (se::Engine& e, uint64_t wid) : engine (e), id (wid)
     }
 
     // A fader is not a selection click (0.8.0): it only raises its Window.
-    pan.onDragStart = volume.onDragStart = [this] { if (onRaiseRequested) onRaiseRequested (id); };
+    // The readout shows from the press, before the value moves.
+    pan.onDragStart = volume.onDragStart = [this]
+    {
+        if (onRaiseRequested) onRaiseRequested (id);
+        repaint();
+    };
 
     pan.onValueChange = [this]
     {
@@ -330,20 +335,23 @@ void MixerStrip::paint (Graphics& g)
     g.setColour (selected && ! off ? ink.withAlpha (0.9f) : ink);
     drawSlotNumber (g, w->slot, in);
 
-    // Name — or the fader's dB readout, which takes the cell over while the fader
-    // is held, so the strip needs no permanent numeric column.
+    // Name — or the held slider's readout, which takes the cell over while it is
+    // held (1665:14054: "Gain: -10.0dB", "Pan: C"), so the strip needs no permanent
+    // numeric column.
     juce::String label;
     if (pan.isMouseButtonDown())
     {
-        // "50L … C … 50R": the -1..+1 balance as 0..50 a side.
+        // "50L … C … 50R" (the author's, 0.4.0): the -1..+1 balance as 0..50 a side.
         const int n = juce::roundToInt (std::abs (pan.getValue()) * 50.0);
-        label = n == 0 ? juce::String ("C") : juce::String (n) + (pan.getValue() < 0.0 ? "L" : "R");
+        label = "Pan: " + (n == 0 ? juce::String ("C") : juce::String (n) + (pan.getValue() < 0.0 ? "L" : "R"));
     }
     else if (volume.isMouseButtonDown())
     {
+        // Chicago has no infinity glyph: the bottom stop reads "-inf".
         const float db = posToDb ((float) volume.getValue());
-        label = db <= kMinDb ? juce::String::fromUTF8 ("-\xE2\x88\x9E dB")
-                             : (db >= 0.0f ? "+" : "") + juce::String (db, 1) + " dB";
+        const float tenth = std::round (db * 10.0f) / 10.0f + 0.0f;   // + 0: no "-0.0"
+        label = db <= kMinDb ? juce::String ("Gain: -inf")
+                             : "Gain: " + juce::String (tenth > 0.0f ? "+" : "") + juce::String (tenth, 1) + "dB";
     }
     else
     {
