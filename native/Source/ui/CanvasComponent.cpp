@@ -323,6 +323,11 @@ juce::Colour CanvasComponent::soundColour (const se::Window& w) const
     return os8::soundColourFor (&w, selection.isGroup() && ! selection.contains (w.id));
 }
 
+void CanvasComponent::raiseWindow (uint64_t id)
+{
+    if (auto* wc = find (id); wc != nullptr && ! mosaicEnabled) wc->toFront (false);
+}
+
 void CanvasComponent::focusWindow (uint64_t id)
 {
     auto* wc = find (id);

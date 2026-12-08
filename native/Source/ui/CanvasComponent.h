@@ -123,6 +123,9 @@ public:
         you click a channel — a channel that pointed at a Window you cannot see
         would otherwise look like it did nothing. */
     void focusWindow (uint64_t id);
+    /** Free Canvas only: put a Window above its neighbours, nothing else — no
+        selection, no pan, no keyboard focus. A strip's Volume, Balance or M (0.8.0). */
+    void raiseWindow (uint64_t id);
 
     /** Something rewrote a Window's audio from outside (the effects panel) — make
         it redraw its waveform rather than its cached peaks. Pass 0 for all. */

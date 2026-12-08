@@ -116,8 +116,8 @@ MixerStrip::MixerStrip (se::Engine& e, uint64_t wid) : engine (e), id (wid)
         volume.setValue (ampToPos (w->gain.load (std::memory_order_relaxed)), juce::dontSendNotification);
     }
 
-    // Touching a fader is working on that Window: raise it first.
-    pan.onDragStart = volume.onDragStart = [this] { if (onFocusRequested) onFocusRequested (id); };
+    // A fader is not a selection click (0.8.0): it only raises its Window.
+    pan.onDragStart = volume.onDragStart = [this] { if (onRaiseRequested) onRaiseRequested (id); };
 
     pan.onValueChange = [this]
     {
@@ -400,9 +400,14 @@ void MixerStrip::mouseMove (const juce::MouseEvent& e)
 
 void MixerStrip::mouseDown (const juce::MouseEvent& e)
 {
-    // Touching a channel at all means you are working on that Window: bring it to
-    // the front of the canvas first, whatever the click then turns out to do.
-    if (onFocusRequested) onFocusRequested (id);
+    // Touching a channel means you are working on that Window: select it and bring it
+    // to the front first, whatever the click then turns out to do — except M, which
+    // only raises it (0.8.0, as on the Window). S still selects.
+    if (muteBox().expanded (2).contains (e.getPosition()))
+    {
+        if (onRaiseRequested) onRaiseRequested (id);
+    }
+    else if (onFocusRequested) onFocusRequested (id);
 
     pressInDragArea = false;
     auto* w = window();
@@ -546,6 +551,7 @@ void MixerComponent::refresh()
             // The canvas selects and raises it, and hands the selection straight back.
             if (onChannelClicked) onChannelClicked (wid);
         };
+        strip->onRaiseRequested = [this] (uint64_t wid) { if (onChannelRaised) onChannelRaised (wid); };
         strip->shareTargets = [this] (uint64_t wid)
         { return shareTargets ? shareTargets (wid) : std::vector<uint64_t> {}; };
         strip->onDragStart = [this] (MixerStrip& s, juce::Point<int> grab) { beginDrag (s, grab); };

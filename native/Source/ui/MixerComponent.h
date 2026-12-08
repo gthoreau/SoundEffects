@@ -70,8 +70,12 @@ public:
     /** A multi-selection exists and this Sound is outside it: the strip wears white. */
     void setOutsideGroup (bool outside);
 
-    /** Clicked anywhere — the panel asks the canvas to focus this Window. */
+    /** Clicked anywhere but on Volume, Balance or M — the panel asks the canvas to
+        focus this Window (select, raise, reveal). */
     std::function<void (uint64_t)> onFocusRequested;
+    /** Volume, Balance or M pressed: not a selection click (0.8.0). The canvas only
+        raises the Window, in Free Canvas, and neither selects nor pans. */
+    std::function<void (uint64_t)> onRaiseRequested;
     /** The Windows a click on this strip's M or S box reaches (the multi-selection). */
     std::function<std::vector<uint64_t> (uint64_t)> shareTargets;
     /** Dragged by the handle or the name: lifted once the pointer has travelled
@@ -180,6 +184,8 @@ public:
     std::function<void()> onNew, onOpen;
     /** A channel was clicked: focus its Window on the canvas. */
     std::function<void (uint64_t)> onChannelClicked;
+    /** A strip's Volume, Balance or M was pressed: raise its Window (Free Canvas) only. */
+    std::function<void (uint64_t)> onChannelRaised;
     /** A strip was ⇧-clicked: add its Window to the multi-selection, or remove it. */
     std::function<void (uint64_t)> onChannelShiftClicked;
     /** The Windows a click on a strip's M or S box reaches (the multi-selection). */

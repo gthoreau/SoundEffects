@@ -91,6 +91,7 @@ SoundEffectsAudioProcessorEditor::SoundEffectsAudioProcessorEditor (SoundEffects
     // view. Selection flows the other way through onSelectionChanged above, so the
     // framed strip and the framed Window are always the same one.
     mixer.onChannelClicked = [this] (uint64_t id) { canvas.focusWindow (id); };
+    mixer.onChannelRaised  = [this] (uint64_t id) { canvas.raiseWindow (id); };
     mixer.onChannelShiftClicked = [this] (uint64_t id) { canvas.shiftClickWindow (id); };
     mixer.shareTargets = [this] (uint64_t id) { return canvas.shareTargets (id); };
     // Mapped MIDI notes press the Sound's buttons while this window is open.
