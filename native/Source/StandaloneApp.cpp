@@ -1272,6 +1272,36 @@ private:
         mixer.setSelectedWindows ({ ex[2] });
         mixer.refresh();
         ok = shoot (panel, dir.getChildFile ("panel.png")) && ok;
+
+        // The manual's picture (docs/manual/img/mixer.png, 0.8.0 layout): the Color
+        // Theme shown, Bass, Drums and Voice, Drums and Voice grouped (Bass white
+        // outside the group), the Main Level footer; 270 x 332 at 2x.
+        {
+            for (auto id : std::vector<uint64_t> (engine.windowIds())) engine.removeWindow (id);
+            engine.collectRetired();
+            const bool themeWas = AppPrefs::get().colorThemeShown();
+            AppPrefs::get().setColorThemeShown (true);
+            const uint64_t bass  = addSound ("Bass", 5, 0, false);
+            const uint64_t drums = addSound ("Drums", 2, 1, false);
+            const uint64_t voice = addSound ("Voice", 11, 2, false);
+            engine.windowById (bass)->balance = -0.3f;
+            engine.windowById (voice)->balance = 0.4f;
+            engine.windowById (drums)->meterLeft = ampForBar (40);
+            engine.windowById (drums)->meterRight = ampForBar (46);
+            engine.windowById (voice)->meterLeft = ampForBar (88);
+            engine.windowById (voice)->meterRight = ampForBar (80);
+
+            MixerComponent shown (engine);
+            SidePanel shownPanel ("Mixer", shown);
+            shownPanel.setTitleRule (true);
+            shownPanel.setSize (SidePanel::kWidth, 332);
+            shown.refresh();
+            shown.setSelectedWindows ({ drums, voice });
+            shown.refresh();
+            ok = writePng (shownPanel.createComponentSnapshot (shownPanel.getLocalBounds(), true, 2.0f),
+                           dir.getChildFile ("panel-manual@2x.png")) && ok;
+            AppPrefs::get().setColorThemeShown (themeWas);
+        }
         return ok;
     }
 

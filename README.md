@@ -24,7 +24,7 @@ unsynchronised loopers you arrange spatially.
 
 ## Download
 
-**SoundEffects 0.7.0** — the app plus the **VST3** and **Audio Unit** plug-ins,
+**SoundEffects 0.8.0** — the app plus the **VST3** and **Audio Unit** plug-ins,
 universal (Apple Silicon + Intel), macOS 11 Big Sur or later.
 
 Download it from the
@@ -33,8 +33,8 @@ It comes one of two ways, and they install identically:
 
 | | |
 |---|---|
-| `SoundEffects-0.7.0-macOS.dmg` | A disk image. Open it and drag the app into Applications; the plug-ins are in its `Plug-ins` folder. |
-| `SoundEffects-0.7.0-macOS.zip` | The same in an archive, for when it came by email. Unzip, move the app into Applications. |
+| `SoundEffects-0.8.0-macOS.dmg` | A disk image. Open it and drag the app into Applications; the plug-ins are in its `Plug-ins` folder. |
+| `SoundEffects-0.8.0-macOS.zip` | The same in an archive, for when it came by email. Unzip, move the app into Applications. |
 
 <details>
 <summary>Why two formats?</summary>
@@ -49,6 +49,11 @@ Signal, AirDrop.
 
 If the app reaches you some other way (by email, say), the zip is the safe one:
 see the note above.
+
+**Coming from 0.7.0 or earlier?** 0.8.0 opens every older canvas, but a canvas it
+saves (and a DAW set saved with the 0.8.0 plug-in) no longer opens in 0.7.0: it
+now carries each sound's stereo width. Replace the old app and plug-ins rather
+than keeping both.
 
 ### Installing
 
@@ -135,6 +140,10 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/SoundEffects.vs
   them: Play, Pause, Stop, Direction, 2×, Loop, Mute, Solo and the Keyboard then
   act on all of them, starting in the same instant. Sounds outside the group turn
   white. Everything else stays per window.
+- **What a click selects.** A click anywhere on a window or its mixer strip
+  selects that sound, except on its **fader**, **balance** or **mute** box, which
+  you can play with without moving the selection. On the free canvas, any click on
+  a window or its strip also brings the window to the front.
 - **No clicks.** Starting, stopping, loop wraps, keyboard notes, mutes and
   faders are smoothed over a few milliseconds. The audio itself is not changed.
 - **Recording.** The **Source** button (⌘⇧R) records from an audio input, from
@@ -144,8 +153,11 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/SoundEffects.vs
   Conversion is Clean (the default) or Raw (lo-fi, untick Clean conversion).
 - **The mixer.** One strip per window, in numbered slots (keys `1`…`0` select a
   slot). Each strip has a fader with a stereo VU meter, balance, mute and solo,
-  and you drag strips to reorder them. **⌘-click** a solo box to solo that one
-  alone, or, on a lit box, to clear every solo.
+  and you drag strips to reorder them. While you hold the fader or the balance,
+  the strip reads out the value (`Gain: -6.0dB`, `Pan: 25L`). **⌥-drag the
+  balance** to set the sound's **stereo width** instead, from 100 % (as recorded)
+  down to 0 % (mono); ⌥-double-click puts it back to 100 %. **⌘-click** a solo
+  box to solo that one alone, or, on a lit box, to clear every solo.
 - **37 effects** in a panel, ported from the originals and checked against golden
   vectors generated from the TypeScript reference. They include Amplify,
   Echo/Delay, Flanger, the FIR and IIR filters, Robotize, Granular Synthesis,
@@ -156,6 +168,10 @@ sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/SoundEffects.vs
   silence, Leave Silence, Shift Sound, Select Exactly, Select Peak, Select Silence
   and Set Loop, all from the in-app **Edit** and **Selection** menus. The
   selection's start, length and end are live fields in seconds, ms or samples.
+- **Help.** The **Help** menu opens this **User Manual**, which travels inside
+  the app and the plug-ins (no connection needed), and the **Github Repository**.
+- **Its own icons.** The app, its `.sefx` canvases and the project folders it
+  saves each have one, drawn for SoundEffects.
 - **The Keyboard.** A palette that plays the selected window at chromatic pitches
   (`K`). **MIDI plays it**: a keyboard such as a KeyStep, and **MPE** controllers
   (Push 3, LinnStrument) whose per-note pitch slide bends the sound continuously.
@@ -250,8 +266,9 @@ cmake -B native/build -S native -G Ninja && cmake --build native/build
 The plug-ins are the `SoundEffects_VST3` and `SoundEffects_AU` targets of the
 same build.
 
-The 0.7.0 work, its decisions and its journal are in
-[docs/0.7.0/PLAN.md](docs/0.7.0/PLAN.md); 0.6.1 is in
+The 0.8.0 work, its decisions and its journal are in
+[docs/0.8.0/PLAN.md](docs/0.8.0/PLAN.md); 0.7.0 is in
+[docs/0.7.0/PLAN.md](docs/0.7.0/PLAN.md), 0.6.1 in
 [docs/0.6.1/PLAN.md](docs/0.6.1/PLAN.md), 0.6.0 in
 [docs/0.6.0/PLAN.md](docs/0.6.0/PLAN.md), 0.5.0 in
 [docs/0.5.0/PLAN.md](docs/0.5.0/PLAN.md), 0.4.0 in

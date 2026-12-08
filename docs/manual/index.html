@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SoundEffects User Manual</title>
-<meta name="description" content="The user manual for SoundEffects 0.7.0, a native macOS rebuild of Alberto Ricci's destructive sound editor.">
+<meta name="description" content="The user manual for SoundEffects 0.8.0, a native macOS rebuild of Alberto Ricci's destructive sound editor.">
 <style>
 @font-face { font-family: "Chicago"; src: url("fonts/ClassicChicago.ttf") format("truetype"); font-display: swap; }
 :root {
@@ -95,7 +95,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <div class="layout">
 <nav class="toc" aria-label="Contents">
   <p class="brand">SoundEffects</p>
-  <p class="ver">User manual · version 0.7.0</p>
+  <p class="ver">User manual · version 0.8.0</p>
   <ol>
     <li><a href="#welcome">Welcome</a></li>
     <li><a href="#install">Installing</a></li>
@@ -150,7 +150,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <section id="install"><h2><span>2. Installing</span></h2><div class="body">
   <p>SoundEffects needs <strong>macOS 11 Big Sur or later</strong>, on Apple Silicon or Intel. The download holds the app plus the VST3 and Audio Unit plug-ins.</p>
   <ol>
-    <li>Get <code>SoundEffects-0.7.0-macOS.dmg</code> or <code>.zip</code> from the <a href="https://github.com/gthoreau/SoundEffects/releases">releases page</a>.</li>
+    <li>Get <code>SoundEffects-0.8.0-macOS.dmg</code> or <code>.zip</code> from the <a href="https://github.com/gthoreau/SoundEffects/releases">releases page</a>.</li>
     <li>Drag <strong>SoundEffects</strong> into your <strong>Applications</strong> folder (open the <code>.dmg</code>, or unzip the <code>.zip</code> first).</li>
     <li>Launch it. macOS will refuse with <em>"Apple could not verify SoundEffects is free of malware."</em> That is expected.</li>
     <li>Open <strong>System Settings → Privacy &amp; Security</strong>, scroll to the Security section, click <strong>Open Anyway</strong> next to SoundEffects, and confirm.</li>
@@ -159,6 +159,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
   <details><summary>On macOS 14 Sonoma or older</summary><p>Right-click the app, choose <strong>Open</strong>, then <strong>Open</strong> again in the dialog. macOS 15 Sequoia removed that shortcut.</p></details>
   <details><summary>Prefer the command line?</summary><pre><code>xattr -dr com.apple.quarantine /Applications/SoundEffects.app</code></pre></details>
   <p>The plug-ins are covered in <a href="#plugins">Using it in a DAW</a>.</p>
+  <p><strong>Coming from 0.7.0 or earlier?</strong> 0.8.0 opens every older canvas, but a canvas it saves, and a DAW set saved with the 0.8.0 plug-in, no longer open in 0.7.0: they now carry each sound's stereo width. Replace the old app and plug-ins rather than keeping both.</p>
   <h3>What it leaves on your disk</h3>
   <ul>
     <li><code>~/Library/Application Support/SoundEffects.settings</code> holds your audio device and the canvas you had open when you last quit. It can reach tens of megabytes once you have real samples loaded.</li>
@@ -172,7 +173,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
   <figure><img src="img/app.png" alt="The SoundEffects window with its menu bar, the mixer, MIDI Mapping and Magnetophon on the left, three sound windows and the Effects panel." width="1440" height="900"><figcaption>Three sounds looping. Drums and Voice are grouped; MIDI Mapping is open above the Magnetophon.</figcaption></figure>
   <table>
     <tr><th>Where</th><th>What it is</th><th>Chapter</th></tr>
-    <tr><td>Menu bar</td><td>File, Edit, Selection, Sound and Canvas. Every command in the app is here, with its shortcut.</td><td><a href="#shortcuts">17</a></td></tr>
+    <tr><td>Menu bar</td><td>File, Edit, Selection, Sound, Canvas and Help. Every command in the app is here, with its shortcut.</td><td><a href="#shortcuts">17</a></td></tr>
     <tr><td>Centre</td><td>The canvas, with a window for each sound.</td><td><a href="#canvas">4</a>, <a href="#windows">5</a></td></tr>
     <tr><td>Left, top</td><td>The mixer: one strip per window, and <strong>New Sound</strong> and <strong>Open Sound</strong> buttons.</td><td><a href="#mixer">11</a></td></tr>
     <tr><td>Left, above the Magnetophon</td><td>The MIDI Mapping panel, folded to its title bar at first.</td><td><a href="#mapping">13</a></td></tr>
@@ -183,6 +184,12 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
   <p>A new canvas, and the first launch, start empty: make your first sound with <strong>New Sound</strong>. Each side panel folds to its title bar: the mixer's stays at the top, the Magnetophon stays at the bottom.</p>
   <p>Dialogs can be dragged by their title bar. The alerts shown before New, Open, Revert and Quit have a <strong>Don't show again</strong> box. There is no way in the app to bring a hidden alert back.</p>
   <p>Press <kbd>⌘</kbd><kbd>.</kbd> to hide both side panels and give the canvas the whole screen.</p>
+  <div class="row">
+    <div style="flex:1; min-width: 260px">
+      <p>The <strong>Help</strong> menu opens this manual, from the copy that comes inside the app and the plug-ins, so it needs no connection and always matches the version you have. <strong>Github Repository</strong> opens the project's page, where new versions and the issues page are.</p>
+    </div>
+    <figure><img src="img/app-menu-help.png" alt="The Help menu: User Manual and Github Repository." width="153" height="42" style="width:230px"><figcaption>The Help menu.</figcaption></figure>
+  </div>
 </div></section>
 
 <section id="canvas"><h2><span>4. The canvas</span></h2><div class="body">
@@ -198,7 +205,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
     <figure><img src="img/zoombar.png" alt="The zoom bar: grid and free-canvas buttons, a zoom slider with minus and plus, a 100% button and a keyboard button." width="688" height="88" style="width:344px"><figcaption>The zoom bar. On the left, the grid and free-canvas switch. Then the zoom slider and the 100% button. On the right, the keyboard.</figcaption></figure>
   </div>
   <h3>Grid or free</h3>
-  <p>The canvas has two layouts, and <kbd>G</kbd> flips between them. On the <strong>grid</strong>, you drag windows between cells and they snap into place. On the <strong>free</strong> canvas, you put them anywhere. The menu item reads <em>Free Canvas</em> when you are on the grid, and the reverse when you are not.</p>
+  <p>The canvas has two layouts, and <kbd>G</kbd> flips between them. On the <strong>grid</strong>, you drag windows between cells and they snap into place. On the <strong>free</strong> canvas, you put them anywhere, and a click anywhere on a window, or on its mixer strip, brings the window to the front. The menu item reads <em>Free Canvas</em> when you are on the grid, and the reverse when you are not.</p>
   <h3>Colour</h3>
   <p>Each sound wears a colour from one of 24 themes, on its window and on its mixer strip. Choose one with <strong>Sound → Color</strong> (<kbd>⌘</kbd><kbd>T</kbd>). <strong>Canvas → Hide Color Theme</strong> swaps every colour for a plain Mac OS 8 grey.</p>
   <div class="row">
@@ -223,6 +230,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
     <span class="pin" style="left:95.3%;top:78%">8</span>
     <span class="pin" style="left:77%;top:89%">9</span>
   </div>
+  <p>A click anywhere on a window <strong>selects</strong> its sound: the Effects panel, the selection fields and the Keyboard then work on it. The one exception is the <strong>M</strong> box, which mutes without changing the selection.</p>
   <ol class="legend">
     <li><strong>Close box.</strong> Closes the sound (<kbd>⌘</kbd><kbd>W</kbd>). It asks before throwing away audio you have not saved.</li>
     <li><strong>Title.</strong> The sound's name. Rename it with <kbd>⌘</kbd><kbd>R</kbd>.</li>
@@ -375,19 +383,21 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 
 <section id="mixer"><h2><span>11. The mixer</span></h2><div class="body">
   <div class="row">
-    <figure><img src="img/mixer.png" alt="The mixer panel with three strips, two of them grouped, the New Sound and Open Sound buttons, and the Main Level footer with its mute box." width="540" height="664" style="width:270px"></figure>
+    <figure><img src="img/mixer.png" alt="The mixer panel with three strips: Bass in white outside the group, Drums and Voice grouped, the New Sound and Open Sound buttons, and the Main Level footer with its mute box." width="540" height="664" style="width:270px"></figure>
     <div style="flex:1; min-width: 260px">
       <p>The mixer has <strong>one strip per window</strong>, in numbered slots, in the window's colour. Press <kbd>1</kbd> to <kbd>0</kbd> to select a slot.</p>
       <ul>
-        <li>The <strong>fader</strong> sets the window's level, with a stereo VU meter.</li>
-        <li>The <strong>balance</strong> control sets left against right.</li>
+        <li>The <strong>fader</strong> sets the window's level, with a stereo VU meter. While you hold it, the strip's name line reads the level, <code>Gain: -6.0dB</code>.</li>
+        <li>The <strong>balance</strong> control sets left against right, and reads <code>Pan: C</code>, <code>Pan: 25L</code> while you hold it.</li>
+        <li><kbd>⌥</kbd>-drag the balance to set the sound's <strong>stereo width</strong> instead: from 100 % at the right end (the sound as recorded) down to 0 % at the left (mono). While you drag, the line reads <code>Width: 50%</code>, the ends read <code>0</code> and <code>100</code>, and a dark bar runs from 0 to the thumb; let go and the control shows the balance again. <kbd>⌥</kbd>-double-click puts the width back to 100 %. The width is saved with the canvas and heard everywhere the sound is: the mix, its meter, recording from the canvas, and Export's mixdown.</li>
         <li><strong>M</strong> mutes the window and <strong>S</strong> solos it. Solo silences every other window.</li>
         <li><kbd>⌘</kbd>-click an unlit <strong>S</strong> to solo that sound alone; <kbd>⌘</kbd>-click a lit one to clear every solo. This works on strips, title bars and the Magnetophon.</li>
+        <li>A click on a strip selects its sound, except on the fader, the balance and <strong>M</strong>, so you can mix without moving the selection.</li>
         <li><kbd>⇧</kbd>-click strips to <a href="#group">group sounds</a>.</li>
         <li><strong>Drag a strip</strong> up or down to reorder it.</li>
         <li><strong>Main Level</strong> at the bottom is one fader for the whole canvas. It is saved with the canvas. Its <strong>M</strong> box mutes everything; that is not saved.</li>
       </ul>
-      <p>Changing a gain, a mute or a solo never interrupts a transport. The window just gets quieter, or silent.</p>
+      <p>Changing a gain, a balance, a width, a mute or a solo never interrupts a transport. The window just gets quieter, narrower, or silent.</p>
     </div>
   </div>
 </div></section>
@@ -446,7 +456,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
 <section id="files"><h2><span>15. Saving and files</span></h2><div class="body">
   <table>
     <tr><th>Command</th><th>Key</th><th>Does</th></tr>
-    <tr><td>Save Canvas</td><td><kbd>⌘</kbd><kbd>S</kbd></td><td>Writes a folder holding the <code>.sefx</code> file and an <code>Assets</code> folder with every track as a WAV.</td></tr>
+    <tr><td>Save Canvas</td><td><kbd>⌘</kbd><kbd>S</kbd></td><td>Writes a folder holding the <code>.sefx</code> file and an <code>Assets</code> folder with every track as a WAV. The folder gets the SoundEffects folder icon (a copy that loses it gets it back at the next save).</td></tr>
     <tr><td>Save Canvas as…</td><td><kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd></td><td>The same, to a new place. Use it to keep a copy before a destructive edit.</td></tr>
     <tr><td>Open Canvas / New Canvas</td><td><kbd>⌘</kbd><kbd>⇧</kbd><kbd>O</kbd> / <kbd>N</kbd></td><td>Open a saved canvas, or start an empty one.</td></tr>
     <tr><td>Revert Canvas</td><td></td><td>Goes back to the last saved version.</td></tr>
@@ -546,6 +556,7 @@ footer { font-size: 13px; color: var(--muted); padding: 0 4px; }
         <tr><td>Zoom 100%</td><td><kbd>⌘</kbd><kbd>1</kbd></td></tr>
         <tr><td>Zoom to Fit</td><td><kbd>⌘</kbd><kbd>0</kbd></td></tr>
         <tr><td>Add a sound to the group, or remove it</td><td><kbd>⇧</kbd>-click</td></tr>
+        <tr><td>Stereo width of a sound</td><td><kbd>⌥</kbd>-drag its balance</td></tr>
         <tr><td>Sound in slot 1–9, 10</td><td><kbd>1</kbd>…<kbd>9</kbd>, <kbd>0</kbd></td></tr>
         <tr><td>Pan</td><td>right-drag, or hold <kbd>H</kbd></td></tr>
       </table>

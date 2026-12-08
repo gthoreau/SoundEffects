@@ -131,9 +131,9 @@ MixerStrip::MixerStrip (se::Engine& e, uint64_t wid) : engine (e), id (wid)
     // stays what it started as. In width mode the thumb shows the width and moves
     // RELATIVE to where it was (no jump to the pointer: a ⌥-click on the thumb must
     // not halve the width), and on release it goes back to showing the balance.
-    pan.onPress = [this] (const juce::MouseEvent& e)
+    pan.onPress = [this] (const juce::MouseEvent& press)
     {
-        widthMode = e.mods.isAltDown() && ! e.mods.isPopupMenu();
+        widthMode = press.mods.isAltDown() && ! press.mods.isPopupMenu();
         pan.setSliderSnapsToMousePosition (! widthMode);
         pan.setBarFromStart (widthMode);   // width: the dark bar from 0 to the thumb
         if (auto* w = window(); w != nullptr && widthMode)
