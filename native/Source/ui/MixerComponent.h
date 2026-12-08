@@ -140,6 +140,11 @@ private:
     uint64_t id = 0;
 
     Os8Slider pan    { os8::SliderKind::pan };
+    /** ⌥ held at the press on Balance (0.8.0): until release the slider is the
+        stereo width, 0 % at the left end, 100 % at the right. */
+    bool widthMode = false;
+    static double widthToPan (float w) noexcept { return 2.0 * (double) w - 1.0; }
+    static float  panToWidth (double v) noexcept { return (float) ((v + 1.0) * 0.5); }
     Os8Slider volume { os8::SliderKind::volume };
 
     /** Hover: the sliders are children, so the strip's own enter/exit is not

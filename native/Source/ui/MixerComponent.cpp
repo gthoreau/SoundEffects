@@ -107,9 +107,10 @@ void drawSlotNumber (Graphics& g, int slot, juce::Point<int> inset)
 MixerStrip::MixerStrip (se::Engine& e, uint64_t wid) : engine (e), id (wid)
 {
     pan.setRange (-1.0, 1.0);
-    pan.setDoubleClickReturnValue (true, 0.0);
+    // No modifier resets it: ⌥ is the width (JUCE's default makes ⌥-click a reset).
+    pan.setDoubleClickReturnValue (true, 0.0, juce::ModifierKeys());
     volume.setRange (0.0, 1.0);
-    volume.setDoubleClickReturnValue (true, (double) dbToPos (0.0f));
+    volume.setDoubleClickReturnValue (true, (double) dbToPos (0.0f), juce::ModifierKeys());
     volume.setMarkerValue ((double) dbToPos (0.0f));
 
     if (auto* w = window())
@@ -126,12 +127,49 @@ MixerStrip::MixerStrip (se::Engine& e, uint64_t wid) : engine (e), id (wid)
         repaint();
     };
 
+    // ⌥ + Balance = stereo width (0.8.0). ⌥ is read at the press only: the whole drag
+    // stays what it started as. In width mode the thumb shows the width and moves
+    // RELATIVE to where it was (no jump to the pointer: a ⌥-click on the thumb must
+    // not halve the width), and on release it goes back to showing the balance.
+    pan.onPress = [this] (const juce::MouseEvent& e)
+    {
+        widthMode = e.mods.isAltDown() && ! e.mods.isPopupMenu();
+        pan.setSliderSnapsToMousePosition (! widthMode);
+        pan.setPlain (widthMode);
+        if (auto* w = window(); w != nullptr && widthMode)
+            pan.setValue (widthToPan (w->stereoWidth.load (std::memory_order_relaxed)), juce::dontSendNotification);
+        repaint();
+    };
+    // ⌥-double-click: back to full width (a plain double-click centres the balance).
+    pan.onDoubleClick = [this] (const juce::MouseEvent&)
+    {
+        if (! widthMode) return false;
+        if (auto* w = window()) w->stereoWidth.store (1.0f, std::memory_order_relaxed);
+        pan.setValue (widthToPan (1.0f), juce::dontSendNotification);
+        repaint();
+        return true;
+    };
     pan.onValueChange = [this]
     {
-        if (auto* w = window()) w->balance.store ((float) pan.getValue(), std::memory_order_relaxed);
-        repaint();   // the name cell shows the balance while the slider moves
+        if (auto* w = window())
+        {
+            if (widthMode) w->stereoWidth.store (juce::jlimit (0.0f, 1.0f, panToWidth (pan.getValue())), std::memory_order_relaxed);
+            else           w->balance.store ((float) pan.getValue(), std::memory_order_relaxed);
+        }
+        repaint();   // the name cell shows the balance (or width) while the slider moves
     };
-    pan.onDragEnd = [this] { repaint(); };
+    pan.onDragEnd = [this]
+    {
+        if (widthMode)
+        {
+            widthMode = false;
+            pan.setSliderSnapsToMousePosition (true);
+            pan.setPlain (false);
+            if (auto* w = window())
+                pan.setValue (w->balance.load (std::memory_order_relaxed), juce::dontSendNotification);
+        }
+        repaint();
+    };
     volume.onValueChange = [this]
     {
         if (auto* w = window())
@@ -339,7 +377,12 @@ void MixerStrip::paint (Graphics& g)
     // held (1665:14054: "Gain: -10.0dB", "Pan: C"), so the strip needs no permanent
     // numeric column.
     juce::String label;
-    if (pan.isMouseButtonDown())
+    if (pan.isMouseButtonDown() && widthMode)
+    {
+        // 1665:14054: "Width: 50%", whole percent.
+        label = "Width: " + juce::String (juce::roundToInt (panToWidth (pan.getValue()) * 100.0f)) + "%";
+    }
+    else if (pan.isMouseButtonDown())
     {
         // "50L … C … 50R" (the author's, 0.4.0): the -1..+1 balance as 0..50 a side.
         const int n = juce::roundToInt (std::abs (pan.getValue()) * 50.0);
@@ -361,8 +404,10 @@ void MixerStrip::paint (Graphics& g)
     os8::drawText (g, label, os8::TextStyle::headline,
                    Rectangle<float> ((float) kNameX, (float) kNameY, (float) kNameW, 12.0f) + in.toFloat());
 
-    os8::drawText (g, "L", os8::TextStyle::smallLabel, Rectangle<float> ((float) kLX, (float) kLRY, 6.0f, 10.0f) + in.toFloat());
-    os8::drawText (g, "R", os8::TextStyle::smallLabel, Rectangle<float> ((float) kRX, (float) kLRY, (float) kRW, 10.0f) + in.toFloat());
+    // In width mode the ends read 0 and 100 (1665:14054).
+    const bool showWidth = widthMode && pan.isMouseButtonDown();
+    os8::drawText (g, showWidth ? "0" : "L", os8::TextStyle::smallLabel, Rectangle<float> ((float) kLX, (float) kLRY, 6.0f, 10.0f) + in.toFloat());
+    os8::drawText (g, showWidth ? "100" : "R", os8::TextStyle::smallLabel, Rectangle<float> ((float) kRX, (float) kLRY, (float) kRW, 10.0f) + in.toFloat());
 
     os8::paintTitleBarBox (g, muteBox().getPosition(), lastMuted,  os8::TitleBox::mute);
     os8::paintTitleBarBox (g, soloBox().getPosition(), lastSoloed, os8::TitleBox::solo);
