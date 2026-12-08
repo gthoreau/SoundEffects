@@ -248,6 +248,7 @@ std::vector<uint8_t> serializeState (const EngineState& state)
         putI32 (out, w.slot);
         putU8 (out, w.direction);
         putU32 (out, w.assetId);
+        putF32 (out, w.stereoWidth);
     }
 
     putU32 (out, state.nextAssetId);
@@ -364,6 +365,12 @@ bool parseEngineState (const void* data, size_t sizeBytes, EngineState& out)
             w.assetId = r.u32();
             if (w.assetId > kMaxAssetId) w.assetId = 0;   // not ours: a fresh one on open
         }
+        if (version >= 8)
+        {
+            // A width we could not have written reads as full width.
+            const float sw = r.f32();
+            w.stereoWidth = std::isfinite (sw) && sw >= 0.0f && sw <= 1.0f ? sw : 1.0f;
+        }
 
         // A depth outside 1..32 would make frameSize/getSample nonsense, so a blob
         // claiming one is not a blob we wrote. Same for a document with no track.
@@ -457,6 +464,7 @@ bool captureWindowState (Engine& engine, uint64_t id, WindowState& w)
     w.muted  = window->muted.load (std::memory_order_relaxed);
     w.soloed = window->soloed.load (std::memory_order_relaxed);
     w.balance = window->balance.load (std::memory_order_relaxed);
+    w.stereoWidth = window->stereoWidth.load (std::memory_order_relaxed);
     w.slot    = window->slot;
     w.direction = window->direction.load (std::memory_order_relaxed);
     w.assetId   = window->assetId;
@@ -543,6 +551,7 @@ uint64_t addFromState (Engine& engine, const WindowState& w, bool restore, uint3
     window->muted.store (w.muted, std::memory_order_relaxed);
     window->soloed.store (restore && w.soloed, std::memory_order_relaxed);
     window->balance.store (std::clamp (w.balance, -1.0f, 1.0f), std::memory_order_relaxed);
+    window->stereoWidth.store (std::clamp (w.stereoWidth, 0.0f, 1.0f), std::memory_order_relaxed);
     if (restore && w.slot >= 0) window->slot = w.slot;   // else the lowest free one addWindow gave it
 
     if (w.direction != 0)

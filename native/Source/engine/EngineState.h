@@ -69,6 +69,7 @@ struct WindowState
     bool  soloed = false;
     float balance = 0.0f;              // since v2
     int   slot    = Window::kNoSlot;   // since v2: 0-based mixer slot
+    float stereoWidth = 1.0f;          // since v8: 0 mono .. 1 as recorded
 
     uint8_t direction = 0;             // since v3: a PlayDirection (0 forward, 1 backward, 2 ping-pong)
     uint32_t assetId  = 0;             // since v4: what its WAVs are numbered by; 0 = none yet
@@ -125,8 +126,9 @@ struct EngineState
     v6 (0.6.0) appends the MIDI mapping's twelve pads after that: slot (i32, -1
     none), start and end action (a byte each).
     v7 (0.6.1) the same bytes, but a pad's i32 is the index of its Sound in the
-    Window list (-1 none): pads follow a Sound, not a mixer slot. */
-constexpr uint32_t kEngineStateVersion = 7;
+    Window list (-1 none): pads follow a Sound, not a mixer slot.
+    v8 (0.8.0) appends each Window's stereo width (f32, 0..1) after its asset id. */
+constexpr uint32_t kEngineStateVersion = 8;
 
 /** Asset ids above this are not ids we handed out: a reader treats them as none. */
 constexpr uint32_t kMaxAssetId = 99999999;

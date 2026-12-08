@@ -50,8 +50,12 @@ Mixdown renderMixdown (const WindowState& sound)
             if (t.outLeft)  left += s;
             if (t.outRight) right += s;
         }
-        write (out.left.data,  i, std::clamp (left,  -1.0, 1.0) * gain * balance.left);
-        write (out.right.data, i, std::clamp (right, -1.0, 1.0) * gain * balance.right);
+        // As the mix does: the Sound's own stereo narrowed, then volume and balance.
+        left  = std::clamp (left,  -1.0, 1.0);
+        right = std::clamp (right, -1.0, 1.0);
+        Engine::widen (left, right, sound.stereoWidth);
+        write (out.left.data,  i, left * gain * balance.left);
+        write (out.right.data, i, right * gain * balance.right);
     }
     return out;
 }

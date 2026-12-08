@@ -745,16 +745,19 @@ void Engine::render (float* left, float* right, int frames,
                               && (! anySolo || w->soloed.load (std::memory_order_relaxed));
         const float g = w->gain.load (std::memory_order_relaxed);
         const auto  bal = balanceGains (w->balance.load (std::memory_order_relaxed));
+        const float sw = std::clamp (w->stereoWidth.load (std::memory_order_relaxed), 0.0f, 1.0f);
         if (! w->rampsSet)
         {
             w->faderLeft.jump (g * bal.left);
             w->faderRight.jump (g * bal.right);
             w->gate.jump (audible ? 1.0f : 0.0f);
+            w->widthRamp.jump (sw);
             w->rampsSet = true;
         }
         w->faderLeft.aim (g * bal.left, ramp);
         w->faderRight.aim (g * bal.right, ramp);
         w->gate.aim (audible ? 1.0f : 0.0f, ramp);
+        w->widthRamp.aim (sw, ramp);
 
         if (playable)
         {
@@ -768,6 +771,13 @@ void Engine::render (float* left, float* right, int frames,
             // It costs nothing for a channel that is not rolling: a stopped
             // transport returns 0 frames before doing any work.
             const int written = w->transport->render (*w->audioDoc, scratchL.data(), scratchR.data(), cap_);
+
+            // Stereo width, in place, before gain and balance: everything below
+            // (the mix, the meters, every capture tap) hears the narrowed Sound.
+            // At full width and not moving, the samples are left exactly as they are.
+            if (w->widthRamp.left > 0 || w->widthRamp.target < 1.0f)
+                for (int i = 0; i < written; ++i)
+                    widen (scratchL[static_cast<size_t> (i)], scratchR[static_cast<size_t> (i)], w->widthRamp.at (i));
 
             for (int i = 0; i < written; ++i)
             {
@@ -827,6 +837,7 @@ void Engine::render (float* left, float* right, int frames,
         w->faderLeft.advance (cap_);
         w->faderRight.advance (cap_);
         w->gate.advance (cap_);
+        w->widthRamp.advance (cap_);
 
         const float heldL = w->meterLeft.load (std::memory_order_relaxed) * meterDecay;
         const float heldR = w->meterRight.load (std::memory_order_relaxed) * meterDecay;

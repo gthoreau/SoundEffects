@@ -2790,6 +2790,136 @@ void transportButtonsTests()
     }
 }
 
+// --- Stereo width (0.8.0): mid/side on each Window, before gain and balance ---
+/** Two tracks of DC: `left` on the left side only, `right` on the right only. */
+std::unique_ptr<se::SoundDocument> stereoDcDocument (int left, int right, const char* name)
+{
+    se::DocumentInit init;
+    init.name = name;
+    init.numTracks = 2;
+    init.bps = 8;
+    init.rateHz = kRate;
+    init.sizeBytes = 512;
+
+    auto doc = std::make_unique<se::SoundDocument> (init);
+    for (int t = 0; t < 2; ++t)
+    {
+        auto& tr = doc->tracks[(size_t) t];
+        tr.outLeft = t == 0;
+        tr.outRight = t == 1;
+        for (size_t i = 0; i < tr.data.size(); ++i)
+            se::setSample (tr.data.data(), i, t == 0 ? left : right, 8);
+    }
+    return doc;
+}
+
+void stereoWidthTests()
+{
+    const float tol = 1.0e-4f;
+
+    // The frame maths on its own.
+    {
+        float l = 0.6f, r = 0.2f;
+        se::Engine::widen (l, r, 1.0f);
+        check (l == 0.6f && r == 0.2f, "width: 100 % leaves a frame as it is");
+        l = 0.6f; r = 0.2f;
+        se::Engine::widen (l, r, 0.0f);
+        checkClose (l, 0.4f, tol, "width: 0 % puts the mid on the left");
+        checkClose (r, 0.4f, tol, "width: 0 % puts the mid on the right");
+        l = 0.6f; r = 0.2f;
+        se::Engine::widen (l, r, 0.5f);
+        checkClose (l, 0.5f, tol, "width: 50 % halves the side (left)");
+        checkClose (r, 0.3f, tol, "width: 50 % halves the side (right)");
+        l = 0.6f; r = 0.2f;
+        se::Engine::widen (l, r, -2.0f);
+        checkClose (l - r, 0.0f, tol, "width: below 0 clamps to mono");
+        double dl = 0.6, dr = 0.2;
+        se::Engine::widen (dl, dr, 3.0f);
+        check (dl == 0.6 && dr == 0.2, "width: above 1 clamps to 100 % (double, for the mixdown)");
+    }
+
+    se::Engine e;
+    e.prepare (kRate, kBlock); e.setDeclickMs (0.0);
+    const uint64_t s = e.addWindow (stereoDcDocument (40, 10, "stereo"));
+    const uint64_t m = e.addWindow (dcDocument (20, "mono"));
+    se::PlayOptions loopAll; loopAll.loop = true;
+    e.play (s, loopAll); e.play (m, loopAll);
+    auto* ws = e.windowById (s); auto* wm = e.windowById (m);
+    check (ws->stereoWidth.load() == 1.0f && wm->stereoWidth.load() == 1.0f, "width: 100 % by default");
+
+    std::vector<float> l ((size_t) kBlock), r ((size_t) kBlock);
+    const auto render = [&] { e.render (l.data(), r.data(), kBlock); };
+
+    wm->muted = true;
+    render();
+    const float L = l[0], R = r[0];
+    check (L > R && R > 0.0f, "width: the stereo Sound is louder on the left");
+    const float mid = (L + R) * 0.5f;
+
+    ws->stereoWidth = 0.0f;
+    render();
+    checkClose (l[0], mid, tol, "width 0 %: left is the mid");
+    checkClose (r[0], mid, tol, "width 0 %: right is the mid");
+    // The meters hold their peaks, so read the side that rises: right, from R to the mid.
+    checkClose (ws->meterRight.load(), mid, tol, "width 0 %: the VU reads the narrowed Sound");
+
+    ws->stereoWidth = 0.5f;
+    render();
+    checkClose (l[0], mid + (L - R) * 0.25f, tol, "width 50 %: left");
+    checkClose (r[0], mid - (L - R) * 0.25f, tol, "width 50 %: right");
+
+    // Width first, then balance: a mono-ed Sound panned hard right is its mid, right only.
+    ws->stereoWidth = 0.0f; ws->balance = 1.0f;
+    render();
+    checkClose (l[0], 0.0f, tol, "width then balance: hard right leaves the left silent");
+    checkClose (r[0], mid, tol, "width then balance: the right carries the mid");
+    ws->balance = 0.0f;
+
+    // Gain after width.
+    ws->gain = 0.5f;
+    render();
+    checkClose (l[0], mid * 0.5f, tol, "width then gain: the fader scales the mid");
+    ws->gain = 1.0f; ws->stereoWidth = 1.0f;
+    render();
+    checkClose (l[0], L, tol, "width back to 100 %: the Sound as recorded");
+
+    // A mono Sound (one track on both sides) does not change.
+    ws->muted = true; wm->muted = false;
+    render();
+    const float monoL = l[0], monoR = r[0];
+    wm->stereoWidth = 0.0f;
+    render();
+    check (l[0] == monoL && r[0] == monoR, "width: a mono Sound is unchanged at 0 %");
+    wm->stereoWidth = 1.0f;
+
+    // Width never stops a transport.
+    const size_t before = ws->transport->uiPlayhead();
+    ws->muted = false; ws->stereoWidth = 0.0f;
+    renderBlocks (e, 3);
+    check (ws->transport->uiPlayhead() != before, "width: the transport keeps rolling");
+
+    // Declicked: a jump is a ramp across the block, not a step.
+    {
+        se::Engine d;
+        d.prepare (kRate, kBlock); d.setDeclickMs (2.0);   // ~44 frames at this rate: inside one block
+        const uint64_t id = d.addWindow (stereoDcDocument (40, 10, "ramped"));
+        d.play (id, loopAll);
+        auto* w = d.windowById (id);
+        renderBlocks (d, 4);
+        d.render (l.data(), r.data(), kBlock);
+        const float full = l[0];
+        w->stereoWidth = 0.0f;
+        d.render (l.data(), r.data(), kBlock);
+        bool falls = true;
+        for (int i = 1; i < kBlock; ++i) falls = falls && l[(size_t) i] <= l[(size_t) i - 1] + 1.0e-6f;
+        check (l[0] < full && l[0] > l[(size_t) kBlock - 1] && falls, "width: a jump is ramped (left falls smoothly)");
+        renderBlocks (d, 2);
+        d.render (l.data(), r.data(), kBlock);
+        checkClose (l[0], r[0], tol, "width: the ramp settles on mono");
+        d.collectRetired();
+    }
+}
+
 // --- Main Level (0.5.0): the master gain over the whole mix ------------------
 void masterLevelTests()
 {
@@ -4900,6 +5030,7 @@ int main()
     keyboardOwnershipTests();
     keyboardAimTests();
     transportButtonsTests();
+    stereoWidthTests();
     masterLevelTests();
     mainMuteTests();
     emptyCanvasTests();

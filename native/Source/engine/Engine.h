@@ -98,6 +98,12 @@ struct Window
     // OTHER side, down to silence at the end stop. See balanceGains().
     std::atomic<float> balance { 0.0f };
 
+    // Stereo width (0.8.0), 0 (mono) .. 1 (as recorded, the default). Mid/side,
+    // applied to the Window's own stereo BEFORE gain and balance: a Sound that is
+    // already mono is unchanged. See widen(). (Not `width`: that is the Window's
+    // size on the canvas, below.)
+    std::atomic<float> stereoWidth { 1.0f };
+
     // Playback direction (a PlayDirection), the Window's own. The message thread's
     // copy, for the Play button's icon and the Transport menu's ticks; the audio
     // thread has its own in `transport`, set by the command setDirection() posts.
@@ -122,6 +128,7 @@ struct Window
     // Audio thread only: gain and balance (what the capture taps hear), and the
     // mute / solo gate on top of them in the mix, each ramped to where it is set.
     Ramp faderLeft, faderRight, gate;
+    Ramp widthRamp;          // stereoWidth, ramped like the faders
     bool rampsSet = false;   // a Window's first block starts where it is set
 
     // Canvas placement, in canvas ("world") coordinates. Zero means "not placed
@@ -435,6 +442,20 @@ public:
     {
         const float b = std::clamp (balance, -1.0f, 1.0f);
         return { b > 0.0f ? 1.0f - b : 1.0f, b < 0.0f ? 1.0f + b : 1.0f };
+    }
+
+    /** Stereo width `w` (clamped to 0..1) applied to one frame, mid/side: the mid
+        (L+R)/2 is kept, the side (L-R)/2 scaled by `w`. 1 leaves the frame as it is,
+        0 makes both sides the mid. */
+    template <typename T>
+    static void widen (T& left, T& right, float w) noexcept
+    {
+        if (! (w < 1.0f)) return;   // full width: the frame exactly as it was
+        const T k = static_cast<T> (std::max (w, 0.0f));
+        const T mid  = (left + right) * T (0.5);
+        const T side = (left - right) * T (0.5) * k;
+        left  = mid + side;
+        right = mid - side;
     }
 
 private:

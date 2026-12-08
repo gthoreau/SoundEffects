@@ -84,6 +84,7 @@ void buildCanvas (se::Engine& engine)
     wa->gridCol = -2; wa->gridRow = 3; wa->tint = 7;
     wa->gain = 0.25f; wa->muted = true; wa->soloed = false;
     wa->balance = -0.5f; wa->slot = 4;
+    wa->stereoWidth = 0.25f;
     engine.setDirection (a, se::PlayDirection::pingPong);
 
     auto* wb = engine.windowById (b);
@@ -140,6 +141,7 @@ void checkRestored (se::Engine& engine)
            "mixer channel: gain and mute");
     check (wb->gain.load() == 1.75f && wb->soloed.load(), "mixer channel: solo");
     check (wa->balance.load() == -0.5f && wb->balance.load() == 1.0f, "mixer channel: balance (v2)");
+    check (wa->stereoWidth.load() == 0.25f && wb->stereoWidth.load() == 1.0f, "mixer channel: stereo width (v8)");
     check (wa->slot == 1 && wb->slot == 0, "mixer slot (v2): order kept, the gap closed on load");
     check (wa->direction.load() == (uint8_t) se::PlayDirection::pingPong
              && wb->direction.load() == (uint8_t) se::PlayDirection::forward,
@@ -147,6 +149,27 @@ void checkRestored (se::Engine& engine)
 }
 
 /** A blob the reader must refuse — without reading past it and without crashing. */
+/** `state` as the v7 writer (0.6.1–0.7.0) wrote it: the v8 bytes without each Window's
+    stereo width, the last 4 bytes of its record. Where each record ends is read off
+    the blob of the first k Windows, less what follows the list (counter 4, Main
+    Level 4, pads 72). */
+std::vector<uint8_t> asV7 (const se::EngineState& state)
+{
+    auto blob = se::serializeState (state);
+    std::vector<size_t> widths;
+    for (size_t k = 1; k <= state.windows.size(); ++k)
+    {
+        se::EngineState part = state;
+        part.windows.resize (k);
+        widths.push_back (se::serializeState (part).size() - 80 - 4);
+    }
+    for (size_t k = widths.size(); k-- > 0;)
+        blob.erase (blob.begin() + static_cast<std::ptrdiff_t> (widths[k]),
+                    blob.begin() + static_cast<std::ptrdiff_t> (widths[k] + 4));
+    blob[4] = 7;
+    return blob;
+}
+
 void checkRejects (const std::vector<uint8_t>& blob, const std::string& what)
 {
     se::EngineState out;
@@ -199,8 +222,15 @@ static void exportTests()
     check (sample16 (mix.left.data, 0) == 275 && sample16 (mix.right.data, 0) == 55,
            "mixdown: through the strip's volume and balance, its mute ignored");
     check (sample16 (mix.left.data, 2) == 8192, "mixdown: the sum clips before the fader, as the mix does");
-    w.gain = 2.0f;
+    w.gain = 1.0f;
     w.balance = 0.0f;
+    w.muted = false;
+    w.stereoWidth = 0.0f;                   // mono: (1100 + 110) / 2 on both sides
+    mix = se::renderMixdown (w);
+    check (sample16 (mix.left.data, 0) == 605 && sample16 (mix.right.data, 0) == 605,
+           "mixdown: through the strip's stereo width, as the mix does");
+    w.stereoWidth = 1.0f;
+    w.gain = 2.0f;
     mix = se::renderMixdown (w);
     check (sample16 (mix.left.data, 2) == 32767, "mixdown: a fader above unity clips at full scale");
     w.gain = 1.0f;
@@ -330,6 +360,23 @@ int main()
     // field the writer knows and the reader drops.
     {
         check (se::serializeState (state) == blob, "re-serializing is byte-identical");
+    }
+
+    // --- stereo width (v8): an older file opens at full width -------------------
+    {
+        const auto old = asV7 (state);
+        se::EngineState p7;
+        check (se::parseEngineState (old.data(), old.size(), p7) && p7.sourceVersion == 7
+                 && p7.windows.size() == 2 && p7.windows[0].stereoWidth == 1.0f
+                 && p7.windows[0].balance == -0.5f && p7.windows[1].slot == state.windows[1].slot,
+               "width: a v7 file opens at 100 %, the rest as saved");
+
+        se::EngineState odd = state;
+        odd.windows[0].stereoWidth = 7.0f;
+        const auto ob = se::serializeState (odd);
+        se::EngineState po;
+        check (se::parseEngineState (ob.data(), ob.size(), po) && po.windows[0].stereoWidth == 1.0f,
+               "width: a value we could not have written reads as 100 %");
     }
 
     // --- a load leaves the engine usable ------------------------------------
@@ -689,7 +736,7 @@ int main()
         se::EngineState v4s = back5;
         v4s.windows[0].assetId = 7;
         v4s.nextAssetId = 8;
-        auto b4 = se::serializeState (v4s);
+        auto b4 = asV7 (v4s);
         b4.resize (b4.size() - 72 - 4);   // the v6 map, then the gain
         b4[4] = 4;
         se::EngineState p4;
@@ -736,8 +783,13 @@ int main()
 
         const auto blob = se::serializeEngine (e);
         se::EngineState back;
-        check (se::parseEngineState (blob.data(), blob.size(), back) && back.sourceVersion == 7
-                 && se::serializeState (back) == blob, "midi map: the v7 blob round-trips byte for byte");
+        check (se::parseEngineState (blob.data(), blob.size(), back) && back.sourceVersion == se::kEngineStateVersion
+                 && se::serializeState (back) == blob, "midi map: the blob round-trips byte for byte");
+        const auto blob7 = asV7 (back);
+        se::EngineState back7;
+        check (se::parseEngineState (blob7.data(), blob7.size(), back7) && back7.sourceVersion == 7
+                 && back7.midiMap == back.midiMap && back7.windows.size() == 3,
+               "midi map: a v7 file (0.6.1-0.7.0) reads the same pads");
         se::Engine again;
         again.addWindow (rampDocument ("other", 1, 64));
         again.midiMap().setSound (2, again.windowIds().front());
@@ -761,7 +813,7 @@ int main()
 
         // v6 (0.6.0) named mixer slots: each reads as the Sound in that slot. Here
         // slot 0 is gamma (index 2), slot 2 is beta (index 1), slot 9 nobody.
-        auto v6 = blob;
+        auto v6 = blob7;
         v6[4] = 6;
         const size_t pads = v6.size() - 72;
         const auto putLE = [] (std::vector<uint8_t>& b, size_t at, int32_t v)   // as the writer does
@@ -780,7 +832,7 @@ int main()
         check (g6 != nullptr && g6->uiDoc->name == "gamma" && six.midiMap().pad (11).sound == 0,
                "midi map: on the Sound that was in the slot, none for an empty slot");
 
-        auto b5 = blob;
+        auto b5 = blob7;
         b5.resize (b5.size() - 72);
         b5[4] = 5;
         se::EngineState p5;
