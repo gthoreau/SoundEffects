@@ -1,0 +1,104 @@
+# SoundEffects 0.8.0 — working plan
+
+This file is the durable memory of the 0.8.0 work. **Every session starts by
+reading it**, and every sub-step that lands updates it in the same commit.
+
+- What to build: [`specs_v0-8-0.md`](../../specs_v0-8-0.md), a local snapshot of the
+  Figma Specs block "To-do v.0.8.0" `998:20646` (file `QmG2Chvizn1QXGPwQVBgnn`).
+  Figma stays the source of truth. Re-sync the snapshot whenever Figma changes; read it
+  with `use_figma` → `figma.spec.getContent({ specNodeId: '998:20646' })`.
+- What it must look like: the nodes in the index below and the design system. Visuals
+  are read with `use_figma` + `node.screenshot()` inline.
+- Branch: `v0.8.0-dev`, cut from `main` at `5f606f7` (0.7.0 plus the plug-in Read Me and
+  manual image updates). `main` stays shippable 0.7.0 and is merged at release.
+- Rule: **one sub-step = one green commit**: `native/tests` pass and the standalone
+  builds, then the commit is pushed to `origin/v0.8.0-dev` with its checkbox ticked and
+  one journal line. **One step per session.** A step is complete only when the author
+  has tried it in the dev build.
+- Version: **0.8.0**, as the Figma block is titled. `git log v0.7.0..HEAD` holds only
+  docs and the packaged Read Me; stereo width, the icon set and the Help menu are new
+  capabilities (a minor bump by the usual rule).
+
+## Decisions (settled — don't re-ask)
+
+Answered by the author on 2026-12-08, or following from the spec as written.
+**PROVISIONAL** rows are my call where Figma is silent; the author may change them
+after trying.
+
+| Topic | Decision |
+|---|---|
+| Order of work | Selection (small, touches every click) → strip layout and readouts → width (engine, then gesture) → Help menu → icons → release. Width needs the new layout first: the readouts and the 0 / 100 labels live in it. |
+| What a selection click is | Everything on a Sound Window or a channel strip selects that Sound (`CanvasComponent::selectWindow`, the same rules as today: a click on a member keeps the group), **except** the strip's Volume and Balance sliders and the M box on both (the Window has no sliders). Today the Window selects on *any* press (M/S included, `WindowComponent::mouseDown` calls `onSelected` first) and the strip selects on any press and on a slider drag start (`onFocusRequested`). Clicks on child components of a Window (transport buttons, dropdowns, fields…) must select too: checked in 1.1, through a nested mouse listener if they don't today. |
+| Solo (author) | **S selects**, as today, on the Window and the strip: only M, Volume and Balance are excluded, as the spec is written. |
+| Bring to front | Free Canvas (mosaic off): a press anywhere on a Window or its strip raises the Window, the non-selecting controls included (the spec's "anywhere"): M, Volume and Balance raise without selecting. Grid mode: unchanged (no overlap). The strip keeps today's reveal (pans the canvas to the Window) only for selection clicks — **PROVISIONAL**: moving a fader must not scroll the canvas. |
+| Strip layout | Per `870:16438`, all six variants (Default / Hover / Active × Mute): the Balance slider is wider and the fader shorter. Exact x / widths taken from Figma in 2.1; strip height unchanged (46). |
+| Readouts while dragging | Per `1665:14054`: while the Volume fader is held the name line reads `Gain: -10.0dB`; while Balance is held `Pan: C`; while ⌥-Balance is held `Width: 50%` and the slider's end labels read `0` / `100` instead of `L` / `R`. The name comes back on release. **PROVISIONAL** formats where Figma shows one value only: gain one decimal, `-inf dB` at the bottom stop (Chicago has no ∞); pan `L 50` … `C` … `R 50`, in whole percent; width whole percent. |
+| Width — audio | Per-Window `stereoWidth`, 0..1, default 1 (the name `width` is taken: it is the Window's pixel width in `se::Window`). Mid/side: M = (L+R)/2, S = (L−R)/2, out = M ± w·S, applied **before** balance, ramped like the faders (Declick). A mono Sound is unchanged. Applies wherever balance does: the mix, the Window's capture tap, the strip VU, and WAV export (`Export.cpp`). Gain/mute/solo/width never stop a transport. |
+| Width — state | Saved in the canvas state and the .sefx: `kEngineStateVersion` 7 → 8; older files open at 100 %. Plug-in state goes through the same code. |
+| Width — gesture | ⌥ held at the **press** on Balance puts that drag in width mode until release (⌥ let go mid-drag changes nothing). In width mode the thumb shows the width (0 left … 100 right) from the press, and returns to the pan position on release. Double-click resets pan to C as today; ⌥-double-click resets width to 100 % (**PROVISIONAL**). JUCE's own ⌥-click-resets-to-default on that slider must be turned off (today ⌥-click on Balance snaps it to centre). In a multi-selection width follows whatever Balance does there. |
+| Width shown at rest | **PROVISIONAL:** nothing outside a ⌥-drag, as Figma shows none. |
+| Help menu | A sixth menu "Help" after Canvas (`700:14311`), two rows (`1665:14068`): **User Manual**, **Github Repository** (opens https://github.com/gthoreau/SoundEffects in the default browser). In the standalone and the plug-in alike. |
+| User Manual target (author) | **Bundled:** the HTML manual (`docs/manual/`, with `img/` and `fonts/`) copied into the standalone's and the plug-ins' Resources at build time and opened locally in the default browser — offline, and always the manual of the version installed. |
+| Icons | From page `1561:7937`: `AppIcon`, `SefxDocument`, `ProjectFolder` components, each with its 10 export settings named for `iconutil`. PNGs exported from Figma (`exportAsync` through `use_figma`; if that can't return the bytes, the author exports and drops the three `.iconset` folders in `native/Resources/icons/`), turned into `.icns` with `iconutil`, committed. App: the standalone's `CFBundleIconFile`. `.sefx`: `CFBundleTypeIconFile` / `UTTypeIconFile` in `DocumentTypes.plist`. Project folder: it is a plain Finder folder, so the app sets a custom folder icon (`NSWorkspace setIcon:forFile:`) each time it writes one; a copy through zip / git loses it, which is only cosmetic. VST3 / AU bundles get no icon (hosts don't show one). The `app-logo` set (`1577:11523`) and the 1995 references are not in the spec: not used. |
+| Icons on macOS 26 | To check in 4.1 on this Mac: macOS 26 may draw an `.icns` that doesn't fill Apple's rounded-square grid inside a grey plate. If it does, report with a screenshot and let the author choose (redraw on the grid, or an Icon Composer `.icon`) — no redesign unasked. |
+
+## Figma node index
+
+| What | Node |
+|---|---|
+| Spec | To-do `998:20646` |
+| Channel strip, 6 variants (new layout) | `Mixer-channel-strip` `870:16438` (Design System › Side Panels) |
+| Strip readouts: Gain, Pan, ⌥ + Pan Width | `Channel-strips visual feedback` `1665:14054` |
+| App menu bar with Help | `App-top-bar` `700:14311` (Design System › Menus) |
+| Help menu content | `Application-menu / Type=Help` `1665:14068` |
+| Icons page | `1561:7937`; components `AppIcon.iconset/icon` `1561:7942`, `ProjectFolder.iconset/icon` `1561:8001`, `SefxDocument.iconset/icon` `1561:8095` |
+
+The 0.7.0, 0.6.1, 0.6.0, 0.5.0 and 0.4.0 indexes still hold for everything else.
+
+## Where things are (found 2026-12-08)
+
+- **Window press:** `WindowComponent::mouseDown` (`WindowComponent.cpp` ~1479): `onSelected` first, then grip / close / selection icons / M-S boxes / tracks / title bar; `toFront` only for the grip and the title bar (~1496, ~1601). Selection rules: `engine/SoundGroup.h` `click` / `shiftClick`; canvas side `CanvasComponent::selectWindow`, `focusWindow`, `reveal` (~240–340). Free vs grid: `CanvasComponent::isMosaicMode()`.
+- **Strip press:** `MixerStrip::mouseDown` (`MixerComponent.cpp` ~401) calls `onFocusRequested` first; sliders call it from `onDragStart` (~120); wired to `canvas.focusWindow` through `mixer.onChannelClicked` (`PluginEditor.cpp` ~93).
+- **Strip layout:** `MixerStrip::resized` (~201), constants `kPanX`, `kPanW`, `kVolumeX`, `kVolumeW`, `kSliderY`; paint in `MixerStrip::paint`; `pan.setDoubleClickReturnValue` (~108, also where JUCE's ⌥-click reset comes from).
+- **Balance in the engine:** `se::Window::balance` (`Engine.h` ~99), `Engine::balanceGains` (~434), the mix loop (`Engine.cpp` ~739–800: faders, gate, capture taps, VU peaks); state ~247 / ~354 / ~459 / ~545 in `EngineState.cpp`; export `Export.cpp` ~26.
+- **Menus:** `PluginEditor::getMenuBarNames` (~473) and `getMenuForIndex`; commands in `ui/AppCommands.cpp`; the in-window bar `ui/AppMenuBar.cpp`.
+- **Bundle plist:** `native/CMakeLists.txt` ~150 splices `packaging/DocumentTypes.plist` into the standalone's Info.plist; packaging in `native/packaging/package.sh`.
+
+## Steps
+
+### 0. Set-up
+- [x] 0.1 Branch `v0.8.0-dev`, `specs_v0-8-0.md`, this plan with the decisions agreed
+
+### 1. Sound selection
+- [ ] 1.1 **Window**: M doesn't select; every other press selects, child components included; Free Canvas: any press raises
+- [ ] 1.2 **Strip**: Volume, Balance and M don't select or pan; every other press selects and reveals; Free Canvas: any press raises
+
+### 2. Mixer
+- [ ] 2.1 **Strip layout** per `870:16438` (six variants), compared with Figma at 1×
+- [ ] 2.2 **Readouts** while dragging Volume and Balance, per `1665:14054`
+- [ ] 2.3 **Width in the engine**: mid/side before balance, ramped; mix, tap, VU, export; state v8; engine and state tests (mono unchanged, 0 % = mono, 100 % = identity, ramp, round trip, v7 file → 100 %)
+- [ ] 2.4 **⌥ + Balance** gesture: width mode, `Width: n%`, `0` / `100` labels, ⌥-click reset removed
+
+### 3. Help menu
+- [ ] 3.1 **Help** menu, User Manual (bundled) and Github Repository, standalone and plug-in
+
+### 4. Icons
+- [ ] 4.1 **App and .sefx icons**: PNGs from Figma, `.icns`, plist keys; checked in Finder and Dock on macOS 26
+- [ ] 4.2 **Project folder icon** set on save
+
+### 5. Release
+- [ ] 5.1 Re-sync the spec snapshot, version 0.8.0, README and manual (selection clicks, width, Help, icons, new strip screenshots), `package.sh`; tag, merge into `main` and GitHub release, each on the author's go-ahead
+
+## Verification per sub-step
+- Tests: `cmake -S native/tests -B native/tests/build -G Ninja && cmake --build native/tests/build`, then **from `native/tests`** run `./build/effect-fixtures`, `./build/engine-tests` and `./build/state-tests`.
+- Standalone build: `cmake --build native/build --target SoundEffects_Standalone`.
+- UI: capture the running standalone at 1× and compare with the Figma node (method in `docs/0.4.0/PLAN.md`, "How to compare with Figma"); drive-test every interaction in the app. ⌥-drag and Escape may not reach the app from the test tools (0.7.0): say so and leave them to the author.
+
+## Open questions (for the author)
+
+None open. Answered 2026-12-08 and moved into Decisions: S selects (only M, Volume and Balance are excluded); the manual is bundled.
+
+## Journal
+One line per finished sub-step: date · sub-step · what was verified · commit.
+
+- 2026-12-08 · 0.1 · Read the Specs block `998:20646` ("To-do v.0.8.0") and its nodes with `use_figma` (strip `870:16438`, readouts `1665:14054`, menu bar `700:14311`, Help `1665:14068`, icons `1561:7937`: all three icons drawn, export settings in place). Located the Window and strip press handlers, balance in the engine / state / export, the menus and the plist splice; found JUCE's ⌥-click reset on Balance (to turn off) and that the project folder needs a custom folder icon. `specs_v0-8-0.md` snapshot; this plan; two questions answered by the author (S selects; manual bundled). Branch `v0.8.0-dev`. · (this commit)
