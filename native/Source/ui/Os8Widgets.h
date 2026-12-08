@@ -298,6 +298,9 @@ public:
     void setUnder (juce::Colour);
     /** Where the tick goes, as a slider value; pan defaults to the range's middle. */
     void setMarkerValue (double);
+    /** Pan only: the dark bar runs from the left end to the thumb instead of from the
+        centre (the Balance slider while it sets the stereo width, 0.8.0). */
+    void setBarFromStart (bool);
     /** Called on every press BEFORE the slider handles it, so a modifier can change
         what the press will do (⌥ on Balance: the width). */
     std::function<void (const juce::MouseEvent&)> onPress;
@@ -310,6 +313,7 @@ public:
 
 private:
     float positionOf (double value);
+    bool barFromStart = false;
 
     os8::SliderKind kind;
     os8::SliderLook look;

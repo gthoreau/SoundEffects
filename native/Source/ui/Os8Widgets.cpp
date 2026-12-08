@@ -563,6 +563,8 @@ void Os8Slider::setMuted (bool m)            { look.muted = m; repaint(); }
 void Os8Slider::setUnder (juce::Colour c)    { look.under = c; repaint(); }
 void Os8Slider::setMarkerValue (double v)    { markerValue = v; repaint(); }
 
+void Os8Slider::setBarFromStart (bool b)     { if (b != barFromStart) { barFromStart = b; repaint(); } }
+
 void Os8Slider::mouseDown (const juce::MouseEvent& e)
 {
     if (onPress) onPress (e);
@@ -592,7 +594,8 @@ void Os8Slider::paint (juce::Graphics& g)
     l.markerX = tick < getMinimum() ? -1.0f
                                     : std::round (positionOf (tick) + (float) os8::kThumbWidth * 0.5f) - 0.5f;
     if (kind == os8::SliderKind::pan)
-        l.centreX = positionOf (mid) + (float) os8::kThumbWidth * 0.5f;
+        // Width mode: from the trough's very left end (clipped to its rounded shape).
+        l.centreX = barFromStart ? 0.0f : positionOf (mid) + (float) os8::kThumbWidth * 0.5f;
 
     os8::paintSlider (g, getLocalBounds().withHeight (os8::kSliderHeight), kind, l);
 }

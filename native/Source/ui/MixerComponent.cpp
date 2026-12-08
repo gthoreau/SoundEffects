@@ -135,6 +135,7 @@ MixerStrip::MixerStrip (se::Engine& e, uint64_t wid) : engine (e), id (wid)
     {
         widthMode = e.mods.isAltDown() && ! e.mods.isPopupMenu();
         pan.setSliderSnapsToMousePosition (! widthMode);
+        pan.setBarFromStart (widthMode);   // width: the dark bar from 0 to the thumb
         if (auto* w = window(); w != nullptr && widthMode)
             pan.setValue (widthToPan (w->stereoWidth.load (std::memory_order_relaxed)), juce::dontSendNotification);
         repaint();
@@ -163,6 +164,7 @@ MixerStrip::MixerStrip (se::Engine& e, uint64_t wid) : engine (e), id (wid)
         {
             widthMode = false;
             pan.setSliderSnapsToMousePosition (true);
+            pan.setBarFromStart (false);
             if (auto* w = window())
                 pan.setValue (w->balance.load (std::memory_order_relaxed), juce::dontSendNotification);
         }
