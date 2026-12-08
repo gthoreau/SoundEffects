@@ -8,7 +8,8 @@
 // its black outline is a 20 px CENTRED stroke, so 10 px of it lies outside the body,
 // and that is enough to be plated. Clipping every size to the body keeps the inner
 // half of the outline and gets the icon out of the plate (checked with
-// NSWorkspace iconForFile on macOS 26). Run it after every export from Figma, unless
+// NSWorkspace iconForFile on macOS 26). Run it after every export from Figma (after
+// unmatte.swift), unless
 // the stroke there becomes an inside stroke.
 
 import AppKit
