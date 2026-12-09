@@ -17,6 +17,11 @@ const FX = (() => {
     const fs = frameSizeFor(bits), b = Math.trunc((ms / 1000) * rate * fs);
     return Math.max(0, b - (b % fs));
   }
+  /** Setups.h setupBytes: a duration recalled from a setup lands on the NEAREST
+      sample (a typed one truncates, see msToBytes). Setups store seconds. */
+  function setupBytes(ms, rate, bits) {
+    return Math.max(0, Math.round((ms / 1000) * rate)) * frameSizeFor(bits);
+  }
   /** Units.h bytesToUnit (milliseconds): byte→sample division is integer, first. */
   const bytesToMs = (bytes, rate, bits) => (Math.trunc(bytes / frameSizeFor(bits)) / rate) * 1000;
   /** Norris.h tween — curvature 100 linear, 0 convex, 200 concave. */
@@ -209,7 +214,7 @@ const FX = (() => {
     return clipped;
   }
 
-  return { frameSizeFor, limitsFor, msToBytes, bytesToMs, tween, grainEnvelope, AnsiCRandom, RAND_MAX, finish,
+  return { frameSizeFor, limitsFor, msToBytes, setupBytes, bytesToMs, tween, grainEnvelope, AnsiCRandom, RAND_MAX, finish,
            flangerTrack, granular, hose, iir1995, HOSE_REST };
 })();
 if (typeof module !== "undefined") module.exports = FX;

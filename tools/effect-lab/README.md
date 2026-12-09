@@ -47,6 +47,12 @@ turn-down, so nothing overflows. Its "1995 mode" is the app.
 
 ## Presets
 
+Recalling a preset works like the app's Setup popup: each duration lands on the
+**nearest** sample (`setupBytes`). A value you type or drag afterwards is truncated,
+as in the app's dialog. So a preset sounds the same here and in SoundEffects. The
+built-in Flanger and IIR presets are the app's own factory setups, with their exact names
+and values.
+
 A preset is `{ module, name, settings }`, `settings` keyed by the app's own setting
 names (`flangePercent`, `rate.initialValue`, …) with durations in **milliseconds**
 (unit code 3), like the app's starting values in `EffectLayouts.cpp`. Built-in

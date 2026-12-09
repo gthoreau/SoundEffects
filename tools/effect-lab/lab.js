@@ -25,6 +25,12 @@ const Lab = (() => {
   // ───────────────────────── the app's arithmetic ─────────────────────────
   // The app's arithmetic lives in fx-core.js (load it before this file).
   const { frameSizeFor, limitsFor, msToBytes, bytesToMs, tween, grainEnvelope, AnsiCRandom } = FX;
+  // Like the app: a duration recalled from a preset (the Setup popup) is rounded to
+  // the nearest sample; one typed or dragged afterwards is truncated. Keys recalled
+  // and not edited since:
+  let recalled = new Set();
+  const durBytes = (key, ms, rate, bits) => (recalled.has(key) ? FX.setupBytes(ms, rate, bits) : msToBytes(ms, rate, bits));
+  const markEdited = (key) => recalled.delete(key);
   /** Float channel → the app's integer samples at a bit depth. */
   function toInts(ch, bits) {
     const lim = 2 ** (bits - 1), out = new Int32Array(ch.length);
@@ -448,7 +454,8 @@ const Lab = (() => {
    *           log, options: [[value,label]], gate: key, hint, int }
    * `state` holds the values; `onChange(key)` fires on edits.
    */
-  function form(container, fields, state, onChange) {
+  function form(container, fields, state, onChange0) {
+    const onChange = (k) => { markEdited(k); onChange0(k); };
     const rows = [];
     for (const f of fields) {
       if (f.type === "head") {
@@ -490,7 +497,7 @@ const Lab = (() => {
         const { f } = row, v = state[f.key];
         if (row.cb) row.cb.checked = !!v;
         else if (f.type === "choice") for (const b of row.el.querySelectorAll("button")) b.classList.toggle("on", +b.dataset.v === v);
-        else if (row.r) { row.r.value = row.toSlider(v); if (document.activeElement !== row.n) row.n.value = v; }
+        else if (row.r) { row.r.value = row.toSlider(v); if (document.activeElement !== row.n) row.n.value = +(+v).toFixed(4); }   // display only: the state keeps full precision
         if (f.gate) row.el.classList.toggle("off", !state[f.gate]);
       }
     }
@@ -523,7 +530,7 @@ const Lab = (() => {
       if (selectName != null) { const i = mine.findIndex((p) => p.name === selectName); if (i >= 0) sel.value = "m" + i; }
     }
     const current = () => { const v = sel.value; if (!v) return null; return v[0] === "f" ? opts.factory[+v.slice(1)] : load()[+v.slice(1)]; };
-    sel.onchange = () => { const p = current(); if (p) opts.set(structuredClone(p.settings), p); };
+    sel.onchange = () => { const p = current(); if (p) { recalled = new Set(Object.keys(p.settings)); opts.set(structuredClone(p.settings), p); } };
     const asPreset = (name) => ({ module: opts.module, name, settings: opts.get() });
     box.querySelector(".btnrow").onclick = (e) => {
       const a = e.target.closest("button")?.dataset.a; if (!a) return;
@@ -575,6 +582,6 @@ const Lab = (() => {
     $, css, init, schedule, setResult, drawViews, prep, freqAxis, form, presets, readout, spectrum, fft,
     get snd() { return snd; }, get result() { return result; }, get listen() { return listen; }, axisDur, position, seek,
     dB, fmtDb, fmtHz, fmtS, esc, frameSizeFor, limitsFor, msToBytes, bytesToMs, tween, grainEnvelope, AnsiCRandom,
-    toInts, fromInts, finishAcc, peakOf, lastRenderMs: 0,
+    toInts, fromInts, finishAcc, peakOf, durBytes, markEdited, lastRenderMs: 0,
   };
 })();

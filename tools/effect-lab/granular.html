@@ -85,7 +85,7 @@ const extraUi = Lab.form(Lab.$("extra"), EXTRA, sim, () => update());
 
 for (const k of [0.5, 1, 2, 4, 8]) {
   const b = document.createElement("button"); b.className = "btn"; b.textContent = `×${k}`; b.title = `${k} × the source's length`;
-  b.onclick = () => { if (!Lab.snd) return; st.newLength = +((Lab.snd.len / Lab.snd.rate) * 1000 * k).toFixed(1); ui.sync(); changed(); };
+  b.onclick = () => { if (!Lab.snd) return; st.newLength = +((Lab.snd.len / Lab.snd.rate) * 1000 * k).toFixed(1); Lab.markEdited("newLength"); ui.sync(); changed(); };
   Lab.$("stretch").append(b);
 }
 
@@ -106,7 +106,7 @@ let res = null;
 function render() {
   const s = Lab.snd; if (!s) return;
   const bytes = { ...st };
-  for (const k of ["newLength", "initialGrainLength", "finalGrainLength", "variance"]) bytes[k] = Lab.msToBytes(st[k], s.rate, s.bits);
+  for (const k of ["newLength", "initialGrainLength", "finalGrainLength", "variance"]) bytes[k] = Lab.durBytes(k, st[k], s.rate, s.bits);
   const src = Lab.toInts(s.ch[Math.min(sim.track, s.ch.length - 1)], s.bits);
   const g = FX.granular(src, bytes, s.bits, Math.max(1, Math.trunc(sim.seed)));
   if (!g.acc.length) { res = null; Lab.setResult(null); syncReadout(); drawMap(); return; }
@@ -120,7 +120,7 @@ function update() { syncReadout(); drawMap(); Lab.schedule(render); }
 function syncReadout() {
   const s = Lab.snd, rows = [];
   if (s) {
-    const srcS = s.len / s.rate, outS = Lab.msToBytes(st.newLength, s.rate, s.bits) / Lab.frameSizeFor(s.bits) / s.rate;
+    const srcS = s.len / s.rate, outS = Lab.durBytes("newLength", st.newLength, s.rate, s.bits) / Lab.frameSizeFor(s.bits) / s.rate;
     rows.push(["Source → result", `${srcS.toFixed(2)} s → ${outS.toFixed(2)} s (×${(outS / srcS).toFixed(2)})`]);
   }
   rows.push(["Grain length", `${Lab.fmtS(st.initialGrainLength / 1000)} → ${Lab.fmtS(st.finalGrainLength / 1000)}${st.variance > 0 ? ` ± ${Lab.fmtS(st.variance / 1000)}` : ""}`]);

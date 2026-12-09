@@ -94,7 +94,7 @@ const extraUi = Lab.form(Lab.$("extra"), [
 ], sim, () => update());
 for (const k of [1, 2, 4, 8]) {
   const b = document.createElement("button"); b.className = "btn"; b.textContent = `×${k}`;
-  b.onclick = () => { if (!Lab.snd) return; st.newLength = +((Lab.snd.len / Lab.snd.rate) * 1000 * k).toFixed(1); ui.sync(); changed(); };
+  b.onclick = () => { if (!Lab.snd) return; st.newLength = +((Lab.snd.len / Lab.snd.rate) * 1000 * k).toFixed(1); Lab.markEdited("newLength"); ui.sync(); changed(); };
   Lab.$("stretch").append(b);
 }
 
@@ -119,9 +119,9 @@ Lab.$("yaxis").onclick = (e) => { const y = e.target.dataset.y; if (!y) return; 
 
 function render() {
   const s = Lab.snd; if (!s) return;
-  const bytes = { ...st, newLength: Lab.msToBytes(st.newLength, s.rate, s.bits) };
+  const bytes = { ...st, newLength: Lab.durBytes("newLength", st.newLength, s.rate, s.bits) };
   // Durations (Bite, Period and their Variances) are bytes in the app; the rest are plain numbers.
-  for (const k of ["bite", "period"]) for (const f of ["initialValue", "finalValue", "initialVariance", "finalVariance"]) bytes[`${k}.${f}`] = Lab.msToBytes(st[`${k}.${f}`], s.rate, s.bits);
+  for (const k of ["bite", "period"]) for (const f of ["initialValue", "finalValue", "initialVariance", "finalVariance"]) bytes[`${k}.${f}`] = Lab.durBytes(`${k}.${f}`, st[`${k}.${f}`], s.rate, s.bits);
   const src = Lab.toInts(s.ch[Math.min(sim.track, s.ch.length - 1)], s.bits);
   const r = FX.hose(src, bytes, s.bits, Math.max(1, Math.trunc(sim.seed)));
   if (r.cancelled || !r.accs[0].length) { res = { ...r, cancelled: true }; Lab.setResult(null); syncReadout(); drawMap(); return; }
@@ -135,7 +135,7 @@ function update() { syncReadout(); drawMap(); Lab.schedule(render); }
 function syncReadout() {
   const s = Lab.snd, rows = [];
   if (s) {
-    const srcS = s.len / s.rate, outS = Lab.msToBytes(st.newLength, s.rate, s.bits) / Lab.frameSizeFor(s.bits) / s.rate;
+    const srcS = s.len / s.rate, outS = Lab.durBytes("newLength", st.newLength, s.rate, s.bits) / Lab.frameSizeFor(s.bits) / s.rate;
     rows.push(["Source → result", `${srcS.toFixed(2)} s → ${outS.toFixed(2)} s, ${st.stereo ? "stereo (2 tracks)" : "mono"}`]);
   }
   if (res && !res.cancelled) {
