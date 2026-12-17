@@ -285,6 +285,11 @@ const presetBox = Lab.presets({
     ...RECIPES.map(([name, , k, a, b]) => ({ name, settings: { filter: NAMES[k], a, b } })),
   ],
   get: () => ({ filter: NAMES[st.kind], a: st.A, b: st.B }),
+  // Three effects in the app, one tray each; the app reads A and B to one decimal (Iir.cpp).
+  toApp: (p) => {
+    const { filter, a, b } = p.settings, name = p.name.replace(filter + " - ", ""), t = (v) => Math.trunc(v * 10) / 10;
+    return { module: filter, name, settings: { a, b }, note: t(a) !== +a || t(b) !== +b ? `The app will play it as A ${t(a)}, B ${t(b)}: it keeps one decimal.` : "" };
+  },
   set: (s) => { st.kind = Object.keys(NAMES).find((k) => NAMES[k] === s.filter) || st.kind; st.A = +s.a; st.B = +s.b; update(); },
 });
 

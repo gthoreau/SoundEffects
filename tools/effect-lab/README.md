@@ -14,8 +14,10 @@ and to design presets for them. An experiment on its own branch; the app
 
 ## Open it
 
-Double-click `index.html` (or `open tools/effect-lab/index.html`). No build, no
-server, no dependencies. Drop a WAV or AIFF on a lab (8/16/24/32-bit PCM or float,
+Double-click **`Effect Lab.command`**: it starts a small server on this Mac only
+(`lab-server.py`, standard Python) and opens the home page. Keep its window open while
+you use the lab. Double-clicking `index.html` also works, with everything but the
+**Add to SoundEffects** button. No build, no dependencies. Drop a WAV or AIFF on a lab (8/16/24/32-bit PCM or float,
 mono or stereo, any rate; AIFF-C `sowt`/`fl32` too). When served over http,
 `<page>.html?src=<url>` loads a file directly (used for testing).
 
@@ -46,6 +48,17 @@ inside ±0.999, an auto gain to the filter's peak gain and a post-render
 turn-down, so nothing overflows. Its "1995 mode" is the app.
 
 ## Presets
+
+**Add to SoundEffects** puts the chosen preset (or the current values, under a name you
+give) in that effect's **Setup:** menu. If the app is open, or the plug-in is loaded in a
+DAW, it waits and adds it when you quit: both keep their preferences in memory and would
+overwrite it. A name already taken asks first. The previous preferences are kept beside
+the file as `Preferences.settings.effectlab-backup`. The app reads the IIR filters' A and
+B to one decimal; the button says so when that changes a preset. Checked by
+`python3 tools/effect-lab/test-server.py`.
+
+The two ways of opening the lab keep separate preset lists (the browser stores them per
+address): carry yours over once with **Export mine…** then **Import…**.
 
 Recalling a preset works like the app's Setup popup: each duration lands on the
 **nearest** sample (`setupBytes`). A value you type or drag afterwards is truncated,

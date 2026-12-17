@@ -517,6 +517,7 @@ const Lab = (() => {
     const save = (list) => { try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { alert("Could not save in this browser: " + e.message); } };
     const box = opts.container; box.classList.add("pbox");
     box.innerHTML = `<select></select>
+      <div class="btnrow"><button class="btn" data-a="app">Add to SoundEffects</button></div><div class="hint appmsg" role="status"></div>
       <div class="btnrow"><button class="btn" data-a="save">Save as…</button><button class="btn" data-a="del">Delete</button>
       <button class="btn" data-a="copy">Copy JSON</button><button class="btn" data-a="export">Export mine…</button><button class="btn" data-a="import">Import…</button></div>
       <textarea class="pjson" readonly></textarea><input type="file" accept=".json,application/json" hidden>
@@ -532,9 +533,38 @@ const Lab = (() => {
     const current = () => { const v = sel.value; if (!v) return null; return v[0] === "f" ? opts.factory[+v.slice(1)] : load()[+v.slice(1)]; };
     sel.onchange = () => { const p = current(); if (p) { recalled = new Set(Object.keys(p.settings)); opts.set(structuredClone(p.settings), p); } };
     const asPreset = (name) => ({ module: opts.module, name, settings: opts.get() });
-    box.querySelector(".btnrow").onclick = (e) => {
+    const say = (t) => { box.querySelector(".appmsg").textContent = t; };
+    // Into the app's Setup popup, through lab-server.py (a page cannot write files itself).
+    async function addToApp() {
+      if (location.protocol === "file:") { say("To use this button, open the lab with “Effect Lab.command” (same folder). Presets saved in this page stay here: carry them over with Export mine… then Import…"); return; }
+      const cur = current();
+      const name = (cur ? cur.name : prompt("Name in SoundEffects:", "") || "").trim(); if (!name) return;
+      let preset = cur ? { module: opts.module, name, settings: cur.settings } : asPreset(name);
+      if (opts.toApp) preset = opts.toApp(preset);
+      const send = async (replace) => {
+        const r = await fetch("/api/setups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preset, replace }) });
+        const j = await r.json().catch(() => ({ error: "this page is not served by Effect Lab.command" })); if (!r.ok) throw new Error(j.error); return j;
+      };
+      try {
+        let r = await send(false);
+        if (r.status === "exists") { if (!confirm(`${preset.module} already has a setup called “${preset.name}” in SoundEffects. Replace it?`)) return; r = await send(true); }
+        const note = preset.note ? " " + preset.note : "";
+        if (r.status === "added") { say(`“${preset.name}” is in ${preset.module}'s Setup menu.${note}`); return; }
+        const where = r.holder === "SoundEffects" ? "SoundEffects is open" : `SoundEffects is loaded in ${r.holder}`;
+        say(`${where}: “${preset.name}” will be added when you quit it. Then reopen it.${note}`);
+        const t = setInterval(async () => {
+          try {
+            const s = await (await fetch("/api/status")).json();
+            if (s.error) { say("Not added yet: " + s.error); return; }
+            if (!s.waiting.some(([m, n]) => m === preset.module && n === preset.name)) { clearInterval(t); say(`“${preset.name}” is in ${preset.module}'s Setup menu. You can reopen SoundEffects.${note}`); }
+          } catch { clearInterval(t); say(`The lab's window was closed: “${preset.name}” will be added next time you open Effect Lab.command with SoundEffects closed.`); }
+        }, 1500);
+      } catch (e) { say("Not added: " + (e instanceof TypeError ? "Effect Lab.command is not running." : e.message)); }
+    }
+    box.onclick = (e) => {
       const a = e.target.closest("button")?.dataset.a; if (!a) return;
-      if (a === "save") {
+      if (a === "app") addToApp();
+      else if (a === "save") {
         const cur = current(); const name = prompt("Preset name:", cur && sel.value[0] === "m" ? cur.name : ""); if (!name) return;
         const list = load(), i = list.findIndex((p) => p.name === name);
         if (i >= 0 && !confirm(`Replace “${name}”?`)) return;
